@@ -14,7 +14,7 @@ describe('AgentLoop', () => {
   it('returns after tool result is sent back to the planner', async () => {
     let calls = 0
     const planner: AgentPlanner = {
-      plan: vi.fn(async ({ messages }) => {
+      plan: vi.fn(async ({ messages }): Promise<import('../src/main/agent/agent-loop').AgentTurn> => {
         calls += 1
         return calls === 1
           ? { content: '', toolCalls: [{ id: 'call-1', name: 'get_system_info', args: {} }] }
