@@ -6,6 +6,8 @@
 - User-reported broken collapse state: `screenshots/reference-sidebar-collapse-problem.png`
 - Kivo expanded workbench: `screenshots/qa-sidebar-expanded-1280x720.png`
 - Kivo collapsed workbench: `screenshots/qa-sidebar-collapsed-1280x720.png`
+- Final unified welcome state: `screenshots/qa-start-welcome-1280x720.png`
+- Final unified expanded start state: `screenshots/qa-start-workbench-1280x720.png`
 - Responsive workbench: `screenshots/qa-workbench-1366x900.png` and `screenshots/qa-workbench-1440x900.png`
 - Keyboard tooltip state: `screenshots/qa-tooltip-keyboard-1440x900.png`
 - Dark welcome state: `screenshots/qa-welcome-dark-1440x900.png`
@@ -22,14 +24,15 @@ The Kimi reference and both Kivo sidebar states were opened together in one comp
 
 - Kivo now follows Kimi's fully hidden collapsed-sidebar pattern instead of keeping a narrow icon rail.
 - The collapsed content column re-centers naturally and no longer depends on fixed horizontal translations.
-- The Kivo composer, shortcuts, and top controls keep the product's existing brand hierarchy while using a tighter Kimi-like density.
+- The Kivo composer and shortcut row keep the product's existing brand hierarchy while using a tighter Kimi-like density.
+- Welcome and expanded start states now share the same rendered Logo, Composer, shortcut row, width, height, and draft state; expanding the sidebar changes position and reveals context instead of swapping to a smaller visual system.
 - The expanded sidebar remains intentionally product-specific because Kivo needs recent sessions plus five first-level feature entries that do not exist in the public Kimi home state.
 
 ## Focused Region Comparison Evidence
 
 - `screenshots/reference-sidebar-collapse-problem.png` versus `screenshots/qa-sidebar-collapsed-1280x720.png`: the clipped Logo, oversized blue new-chat rail, duplicated tooltip, and crowded navigation track are gone; only a 32 px expand control remains at the top left.
 - `screenshots/qa-tooltip-keyboard-1440x900.png`: the Portal tooltip remains visible for keyboard focus, stays inside the viewport, and is paired with a clear focus outline.
-- `screenshots/qa-workbench-1366x900.png` and `screenshots/qa-workbench-1440x900.png`: all five shortcut cards remain inside the content column; the longest title wraps at 1366 px and fits on one line at 1440 px.
+- `screenshots/qa-start-welcome-1280x720.png` versus `screenshots/qa-start-workbench-1280x720.png`: the Logo stays `270 × 83`, the Composer stays `860 × 136`, and the shortcut row stays `860 × 36`; the Composer moves only about 3 px vertically while the sidebar and greeting unfold.
 - `screenshots/qa-welcome-dark-1440x900.png`: the same raster Logo asset is reused in dark mode with a theme-only readability filter; no alternate Logo asset or screenshot background was introduced.
 - `screenshots/qa-knowledge-collapsed-1440x900.png`: the first-level page header keeps a stable expand-control slot and the content remains usable with the sidebar hidden.
 - `screenshots/qa-conversation-scroll-layout-final.png`: after the `ResizeObserver` correction, the long-conversation viewport reaches a measured `0` px distance from the bottom while preserving the user's position after a deliberate upward scroll.
@@ -54,7 +57,7 @@ No actionable P0, P1, or P2 visual differences remain for the requested sidebar,
 - Session and user menus close on Escape and restore focus to their trigger.
 - Session menus render through a fixed Portal so the final visible conversation cannot clip rename/delete actions; menu and Composer popovers support Arrow keys, Home, End, Escape, and trigger-focus restoration.
 - Composer knowledge-base and mode popovers are mutually exclusive, focus the current option when opened, and restore focus after choosing or dismissing an option.
-- The TopBar help dialog renders above tooltips, focuses its close action on open, and restores the help trigger after Escape.
+- Theme switching and help live in the sidebar user menu instead of appearing as three unrelated top-right controls. The help dialog renders above tooltips, focuses its close action on open, and restores the help trigger after Escape.
 - Packaged Electron on macOS applies a 64 px title-bar safe offset to standalone left controls; the localhost web preview keeps the original Kimi-like alignment.
 - Knowledge Base navigation was opened and verified in both expanded and collapsed layouts.
 - Light and dark themes were switched through the rendered UI. The welcome background, workbench surfaces, shared Logo, text, controls, and cards all remained readable.
@@ -96,11 +99,19 @@ No actionable P0, P1, or P2 visual differences remain for the requested sidebar,
 - Fix: observed scroll-content resizing and scheduled a final bottom correction only when the viewport was already near the end; deliberate upward scrolling remains under user control.
 - Post-fix evidence: `screenshots/qa-conversation-scroll-layout-final.png`, with a measured final distance from bottom of `0` px.
 
+### Iteration 6: Unified Start Surface And Natural Sidebar Transition
+
+- Earlier P1: the welcome page used a larger Logo and pill shortcuts while the expanded workbench mounted a separate page with a smaller Logo, narrower Composer, and card shortcuts. The content was also anchored by fixed top padding, making both states feel top-heavy and causing a visible scale jump during expansion.
+- Fix: replaced the two independently mounted pages with one persistent `StartPage`. The Logo, Composer, shortcut row, draft state, and layout node identities now survive the welcome-to-workbench transition. The sidebar remains mounted at zero width on home and expands over `320 ms`; the greeting opens with the same easing while vertical padding compensates for its height.
+- Final 1280 × 720 measurements: welcome/expanded Logo `270 × 83`; Composer `860 × 136`; shortcuts `860 × 36`; Composer Y position `279 px` versus `282 px`. No horizontal or vertical document overflow was observed.
+- The centered welcome state moved down from a roughly `208 px` Composer Y position to `279 px`, matching the supplied Kimi density more closely without returning to oversized controls.
+- Post-fix evidence: `screenshots/qa-start-welcome-1280x720.png` and `screenshots/qa-start-workbench-1280x720.png`.
+
 ## Verification
 
 - `pnpm verify`: passed.
 - TypeScript: passed for main/preload and renderer configurations.
-- Vitest: 20 files, 94 tests passed.
+- Vitest: 21 files, 99 tests passed.
 - Electron Vite production build: passed for main, preload, and renderer.
 - `git diff --check`: passed.
 

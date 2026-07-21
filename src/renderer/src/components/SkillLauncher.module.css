@@ -3,22 +3,23 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 16px;
+  width: min(100%, 860px);
+  gap: 8px;
 }
 
 .pills button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  min-height: 62px;
-  padding: 0 36px;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
   border: 1px solid var(--border);
-  border-radius: 31px;
+  border-radius: 19px;
   color: var(--text);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
-  font-size: 20px;
+  font-size: 13px;
   white-space: nowrap;
   transition: color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
@@ -31,21 +32,21 @@
 }
 
 .pills svg {
-  width: 26px;
-  height: 26px;
-  color: #18356c;
+  width: 17px;
+  height: 17px;
+  color: var(--primary);
 }
 
 .pills button:last-child {
-  padding-right: 27px;
-  padding-left: 27px;
+  padding-right: 12px;
+  padding-left: 12px;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: min(100%, clamp(900px, 64vw, 1044px));
-  gap: 13px;
+  width: min(86%, 840px);
+  gap: 8px;
 }
 
 .card {
@@ -54,10 +55,10 @@
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  height: 174px;
-  padding: 20px 20px;
+  height: 102px;
+  padding: 12px 13px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   color: var(--text);
   text-align: left;
   background: var(--surface);
@@ -74,22 +75,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 9px;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 5px;
   border-radius: 50%;
   color: var(--primary);
   background: var(--primary-soft);
 }
 
 .icon svg {
-  width: 21px;
-  height: 21px;
+  width: 16px;
+  height: 16px;
 }
 
 .card strong {
   max-width: 100%;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.35;
   white-space: normal;
@@ -97,59 +98,95 @@
 }
 
 .card small {
-  margin-top: 6px;
+  margin-top: 2px;
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 10.5px;
+  line-height: 1.35;
 }
 
 .arrow {
   position: absolute;
-  right: 17px;
-  bottom: 20px;
-  width: 17px;
-  height: 17px;
+  right: 10px;
+  bottom: 10px;
+  width: 14px;
+  height: 14px;
   color: var(--text-secondary);
 }
 
 @media (max-width: 1300px), (max-height: 800px) {
   .pills {
-    gap: 10px;
+    gap: 7px;
   }
 
   .pills button {
-    min-height: 50px;
-    padding: 0 18px;
-    font-size: 15px;
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
 
   .cards {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 9px;
+    gap: 7px;
   }
 
   .card {
-    height: 136px;
-    padding: 14px;
+    height: 88px;
+    padding: 10px;
   }
 
   .icon {
-    width: 31px;
-    height: 31px;
-    margin-bottom: 5px;
+    width: 26px;
+    height: 26px;
+    margin-bottom: 4px;
   }
 
   .card strong {
-    font-size: 14px;
+    font-size: 12px;
   }
 
   .card small {
-    margin-top: 3px;
-    font-size: 11px;
+    display: none;
   }
 
   .arrow {
-    right: 12px;
-    bottom: 13px;
+    right: 8px;
+    bottom: 8px;
+  }
+}
+
+@media (max-width: 720px), (max-height: 680px) {
+  .pills {
+    width: min(100%, 600px);
+    gap: 6px;
+  }
+
+  .pills button {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .pills svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .cards {
+    width: min(90%, 600px);
+    gap: 6px;
+  }
+
+  .card {
+    height: 82px;
+    padding: 9px 8px;
+  }
+
+  .card strong {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .arrow {
+    display: none;
   }
 }

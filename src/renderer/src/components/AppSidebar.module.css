@@ -8,8 +8,8 @@
   background: var(--sidebar);
   overflow: hidden;
   transition:
-    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    flex-basis 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    flex-basis 320ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 160ms ease;
 }
 
@@ -29,8 +29,8 @@
   opacity: 1;
   transform: translateX(0);
   transition:
-    opacity 150ms 70ms ease,
-    transform 230ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 170ms 90ms ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .collapsed .sidebarInner {
@@ -376,6 +376,31 @@
 .userMenu svg {
   width: 17px;
   height: 17px;
+}
+
+.help {
+  position: fixed;
+  z-index: 1100;
+  bottom: 24px;
+  left: calc(var(--sidebar-width) + 16px);
+  width: min(318px, calc(100vw - var(--sidebar-width) - 40px));
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.helpTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.help p {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
 }
 
 @media (max-height: 820px) {

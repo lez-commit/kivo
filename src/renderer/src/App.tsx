@@ -8,9 +8,8 @@ import { ConversationPage } from './pages/ConversationPage'
 import { KnowledgePage } from './pages/KnowledgePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SkillsPage } from './pages/SkillsPage'
+import { StartPage } from './pages/StartPage'
 import { ToolsPage } from './pages/ToolsPage'
-import { WelcomePage } from './pages/WelcomePage'
-import { WorkbenchPage } from './pages/WorkbenchPage'
 import { useAppStore } from './store/appStore'
 import styles from './App.module.css'
 
@@ -43,22 +42,22 @@ export function App(): React.JSX.Element {
     )
   }
 
-  if (view === 'home') return <WelcomePage />
+  const isStartPage = view === 'home' || (view === 'chat' && !activeSession?.messages.length)
 
   const content = (() => {
+    if (isStartPage) return <StartPage state={view === 'home' ? 'welcome' : 'workbench'} />
     if (view === 'knowledge') return <KnowledgePage />
     if (view === 'skills') return <SkillsPage />
     if (view === 'artifacts') return <ArtifactsPage />
     if (view === 'tools') return <ToolsPage />
     if (view === 'settings') return <SettingsPage />
-    if (view === 'chat' && activeSession?.messages.length) return <ConversationPage />
-    return <WorkbenchPage />
+    return <ConversationPage />
   })()
 
   return (
     <div className={styles.shell}>
       <AppSidebar />
-      <div className={styles.pageTransition} key={view === 'chat' && activeSession?.messages.length ? 'conversation' : view}>
+      <div className={styles.pageTransition} key={isStartPage ? 'start' : view === 'chat' ? 'conversation' : view}>
         {content}
       </div>
       {error && (

@@ -4,16 +4,20 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  HelpCircle,
   Home,
   Link2,
   MessageCircle,
+  Moon,
   MoreHorizontal,
   Pencil,
   Plus,
   Settings,
   Sparkles,
+  Sun,
   Trash2,
-  UserRound
+  UserRound,
+  X
 } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -83,16 +87,19 @@ export function AppSidebar(): React.JSX.Element {
   const [renameValue, setRenameValue] = useState('')
   const [showAll, setShowAll] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [sessionMenuPosition, setSessionMenuPosition] = useState<{ left: number; top: number }>()
   const sessionMenuId = useId()
   const userMenuId = useId()
   const userButtonRef = useRef<HTMLButtonElement>(null)
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const helpDialogRef = useRef<HTMLElement>(null)
+  const helpTriggerRef = useRef<HTMLButtonElement>(null)
   const sessionListRef = useRef<HTMLDivElement>(null)
   const sessionMenuRef = useRef<HTMLDivElement>(null)
   const sessionMenuButtonRefs = useRef(new Map<string, HTMLButtonElement>())
   const skipRenameBlurRef = useRef(false)
-  const collapsed = useAppStore((state) => state.sidebarCollapsed)
+  const sidebarCollapsed = useAppStore((state) => state.sidebarCollapsed)
   const sessions = useAppStore((state) => state.sessions)
   const activeSessionId = useAppStore((state) => state.activeSessionId)
   const view = useAppStore((state) => state.view)
@@ -102,6 +109,9 @@ export function AppSidebar(): React.JSX.Element {
   const selectSession = useAppStore((state) => state.selectSession)
   const renameSession = useAppStore((state) => state.renameSession)
   const deleteSession = useAppStore((state) => state.deleteSession)
+  const settings = useAppStore((state) => state.settings)
+  const setTheme = useAppStore((state) => state.setTheme)
+  const collapsed = view === 'home' || sidebarCollapsed
 
   const visibleSessions = useMemo(
     () => sessions
@@ -110,6 +120,11 @@ export function AppSidebar(): React.JSX.Element {
     [sessions, showAll]
   )
   const menuSession = sessions.find((session) => session.id === menuSessionId)
+
+  const closeHelp = useCallback((): void => {
+    setHelpOpen(false)
+    window.setTimeout(() => helpTriggerRef.current?.focus())
+  }, [])
 
   const updateSessionMenuPosition = useCallback((sessionId: string): void => {
     const anchor = sessionMenuButtonRefs.current.get(sessionId)
@@ -143,6 +158,11 @@ export function AppSidebar(): React.JSX.Element {
         void createSession()
       }
       if (event.key === 'Escape') {
+        if (helpOpen) {
+          event.preventDefault()
+          closeHelp()
+          return
+        }
         const focusTarget = menuSessionId
           ? sessionMenuButtonRefs.current.get(menuSessionId)
           : userMenuOpen
@@ -156,7 +176,7 @@ export function AppSidebar(): React.JSX.Element {
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [createSession, menuSessionId, userMenuOpen])
+  }, [closeHelp, createSession, helpOpen, menuSessionId, userMenuOpen])
 
   useEffect(() => {
     if (!menuSessionId) return
@@ -181,10 +201,19 @@ export function AppSidebar(): React.JSX.Element {
   }, [userMenuOpen])
 
   useEffect(() => {
+    if (!helpOpen) return
+    const focusTimer = window.setTimeout(() => {
+      helpDialogRef.current?.querySelector<HTMLButtonElement>('[aria-label="关闭帮助"]')?.focus()
+    })
+    return () => window.clearTimeout(focusTimer)
+  }, [helpOpen])
+
+  useEffect(() => {
     if (!collapsed) return
     setMenuSessionId(undefined)
     setSessionMenuPosition(undefined)
     setUserMenuOpen(false)
+    setHelpOpen(false)
     setRenamingId(undefined)
   }, [collapsed])
 
@@ -377,6 +406,28 @@ export function AppSidebar(): React.JSX.Element {
               onKeyDown={handleMenuNavigation}
             >
               <button type="button" role="menuitem" onClick={() => { navigate('home'); setUserMenuOpen(false); window.setTimeout(() => userButtonRef.current?.focus()) }}><Home aria-hidden="true" />返回首页</button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  void setTheme(settings.theme === 'dark' ? 'light' : 'dark')
+                  setUserMenuOpen(false)
+                  window.setTimeout(() => userButtonRef.current?.focus())
+                }}
+              >
+                {settings.theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                {settings.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                ref={helpTriggerRef}
+                aria-haspopup="dialog"
+                aria-expanded={helpOpen}
+                onClick={() => setHelpOpen(true)}
+              >
+                <HelpCircle aria-hidden="true" />使用帮助
+              </button>
               <button type="button" role="menuitem" onClick={() => { navigate('settings'); setUserMenuOpen(false); window.setTimeout(() => userButtonRef.current?.focus()) }}><UserRound aria-hidden="true" />个人设置</button>
             </div>
           )}
@@ -410,6 +461,17 @@ export function AppSidebar(): React.JSX.Element {
             <Trash2 aria-hidden="true" />删除
           </button>
         </div>,
+        document.body
+      )}
+      {helpOpen && createPortal(
+        <section ref={helpDialogRef} className={styles.help} role="dialog" aria-label="Kivo 帮助">
+          <div className={styles.helpTitle}>
+            <strong>Kivo 使用帮助</strong>
+            <IconButton icon={X} label="关闭帮助" size="small" tone="ghost" onClick={closeHelp} />
+          </div>
+          <p>输入问题即可开始对话，也可以先导入本地资料或网页。</p>
+          <p>工具模式下，涉及写入的操作会先展示参数并等待你的确认。</p>
+        </section>,
         document.body
       )}
     </>

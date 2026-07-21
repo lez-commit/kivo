@@ -148,7 +148,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  navigate: (view) => set({ view, selectedSkillId: view === 'home' ? undefined : get().selectedSkillId }),
+  navigate: (view) => set((state) => ({
+    view,
+    sidebarCollapsed: view === 'home' ? false : state.sidebarCollapsed,
+    selectedSkillId: view === 'home' ? undefined : state.selectedSkillId
+  })),
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
 
   setTheme: async (theme) => {

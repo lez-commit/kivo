@@ -47,6 +47,17 @@ describe('AppSidebar', () => {
     vi.restoreAllMocks()
   })
 
+  it('keeps the sidebar mounted but inert on the welcome state so it can animate open', () => {
+    useAppStore.setState({ view: 'home', sidebarCollapsed: false })
+    const { container } = render(<AppSidebar />)
+    const sidebar = container.querySelector('aside')
+
+    expect(sidebar).not.toBeNull()
+    expect(sidebar?.getAttribute('aria-hidden')).toBe('true')
+    expect(sidebar?.getAttribute('data-collapsed')).toBe('true')
+    expect(sidebar?.hasAttribute('inert')).toBe(true)
+  })
+
   it('keeps one stable navigation tree through pointer collapse and expand controls', () => {
     const { container } = render(
       <>
@@ -128,6 +139,36 @@ describe('AppSidebar', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(userButton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('menu')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(userButton))
+  })
+
+  it('moves theme and help actions into the user menu with nested focus restoration', async () => {
+    const setTheme = vi.fn(async () => undefined)
+    useAppStore.setState({ setTheme, settings: { ...useAppStore.getState().settings, theme: 'light' } })
+    render(<AppSidebar />)
+    const userButton = screen.getByRole('button', { name: '用户菜单' })
+
+    fireEvent.click(userButton)
+    fireEvent.click(screen.getByRole('menuitem', { name: '切换到深色主题' }))
+    expect(setTheme).toHaveBeenCalledWith('dark')
+    expect(screen.queryByRole('menu')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(userButton))
+
+    fireEvent.click(userButton)
+    const helpTrigger = screen.getByRole('menuitem', { name: '使用帮助' })
+    fireEvent.click(helpTrigger)
+
+    const dialog = screen.getByRole('dialog', { name: 'Kivo 帮助' })
+    const closeButton = screen.getByRole('button', { name: '关闭帮助' })
+    expect(dialog.parentElement).toBe(document.body)
+    await waitFor(() => expect(document.activeElement).toBe(closeButton))
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Kivo 帮助' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(helpTrigger))
+
+    fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(userButton))
   })

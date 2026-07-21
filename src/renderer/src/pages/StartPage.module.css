@@ -1,0 +1,181 @@
+.page {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(36, 99, 243, 0.025), transparent 35%),
+    var(--bg);
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: clamp(132px, 22vh, 210px) 24px 56px;
+  overflow-y: auto;
+  transition: padding-top 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workbench .hero {
+  padding-top: clamp(84px, 14vh, 142px);
+}
+
+.intro {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+}
+
+.tagline {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.greeting {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workbench .greeting {
+  grid-template-rows: 1fr;
+  margin-top: 8px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.greetingInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.greeting h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 730;
+  line-height: 1.25;
+}
+
+.greeting h1 span {
+  color: var(--primary);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.composer {
+  flex: 0 0 auto;
+  margin-top: 16px;
+}
+
+.skills {
+  flex: 0 0 auto;
+  margin-top: 12px;
+}
+
+.introAnimation .composer {
+  animation: fadeUp 0.4s 0.52s ease-out both;
+}
+
+.introAnimation .skills {
+  animation: fadeUp 0.4s 0.66s ease-out both;
+}
+
+.footer {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  pointer-events: none;
+}
+
+.footer p {
+  gap: 8px;
+  font-size: 12px;
+}
+
+.footer p svg {
+  width: 14px;
+  height: 14px;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 1400px) and (min-height: 820px) {
+  .tagline {
+    font-size: 15px;
+  }
+
+  .greeting h1 {
+    font-size: 27px;
+  }
+
+  .subtitle {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 720px), (max-height: 680px) {
+  .hero {
+    padding-right: 16px;
+    padding-bottom: 44px;
+    padding-left: 16px;
+  }
+
+  .tagline {
+    font-size: 13px;
+  }
+
+  .greeting h1 {
+    font-size: 19px;
+  }
+
+  .subtitle {
+    font-size: 12px;
+  }
+
+  .composer {
+    margin-top: 13px;
+  }
+
+  .skills {
+    margin-top: 10px;
+  }
+
+  .footer {
+    bottom: 7px;
+  }
+
+  .footer p {
+    font-size: 11px;
+  }
+}
