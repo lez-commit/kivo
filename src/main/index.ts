@@ -4,6 +4,7 @@ import { MainRuntime } from './runtime'
 import { createMainWindow } from './window'
 
 let runtime: MainRuntime | undefined
+let disposing = false
 
 app.whenReady().then(async () => {
   runtime = new MainRuntime(app.getPath('userData'))
@@ -20,6 +21,12 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', () => {
-  void runtime?.dispose()
+app.on('before-quit', (event) => {
+  if (!runtime || disposing) return
+  event.preventDefault()
+  disposing = true
+  void runtime.dispose().finally(() => {
+    runtime = undefined
+    app.quit()
+  })
 })

@@ -11,8 +11,8 @@
 }
 
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
-  box-shadow: 0 13px 32px rgba(35, 83, 168, 0.11), 0 0 0 1px rgba(36, 99, 243, 0.05);
+  border-color: var(--border-strong);
+  box-shadow: 0 13px 32px rgba(35, 83, 168, 0.09);
 }
 
 .welcome {
@@ -23,6 +23,10 @@
 
 .workbench {
   min-height: 196px;
+}
+
+.workbench .input {
+  min-height: 104px;
 }
 
 .compact {
@@ -64,6 +68,51 @@
   opacity: 1;
 }
 
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.knowledgeRequired {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  min-height: 32px;
+  margin: 0 24px 2px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--border));
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+  font-size: 13px;
+}
+
+.knowledgeRequired svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--warning);
+}
+
+.knowledgeRequired button {
+  padding: 2px 4px;
+  color: var(--primary);
+  background: transparent;
+  font-weight: 650;
+}
+
+.knowledgeRequired button:hover {
+  text-decoration: underline;
+}
+
+.knowledgeRequired button:focus-visible {
+  border-radius: 4px;
+  outline: 0;
+  box-shadow: var(--focus);
+}
+
 .controls {
   position: relative;
   z-index: 4;
@@ -82,6 +131,14 @@
 .compact .controls {
   min-height: 58px;
   padding: 5px 14px 12px 14px;
+}
+
+.welcome .knowledgeRequired {
+  margin-inline: 31px;
+}
+
+.compact .knowledgeRequired {
+  margin-inline: 14px;
 }
 
 .leftControls,
@@ -270,6 +327,10 @@
 
   .workbench {
     min-height: 154px;
+  }
+
+  .workbench .input {
+    min-height: 88px;
   }
 
   .welcome .input,

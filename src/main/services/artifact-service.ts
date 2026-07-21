@@ -7,6 +7,7 @@ import {
   artifactUpdateSchema,
   idSchema
 } from '../../shared/schemas'
+import { assertValidSkillOutput } from '../../shared/skill-output'
 import { AtomicJsonStore } from './atomic-json-store'
 
 const artifactSchema = z.object({
@@ -59,6 +60,7 @@ export class ArtifactService {
 
   async create(input: unknown): Promise<Artifact> {
     const parsed = artifactCreateSchema.parse(input)
+    assertValidSkillOutput(parsed.skillId, parsed.content)
     const now = this.now()
     const artifact: Artifact = {
       id: idSchema.parse(this.createId()),

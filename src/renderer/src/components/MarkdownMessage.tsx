@@ -66,7 +66,8 @@ export function MarkdownMessage({ content }: MarkdownMessageProps): React.JSX.El
             >
               {children}
             </a>
-          )
+          ),
+          img: () => null
         }}
       >
         {content}

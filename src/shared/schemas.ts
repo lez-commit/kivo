@@ -14,7 +14,10 @@ export const settingsSaveSchema = z.object({
   chat: providerConfigSchema.omit({ hasApiKey: true }),
   embedding: providerConfigSchema.omit({ hasApiKey: true }),
   temperature: z.number().min(0).max(2),
-  theme: themeSchema,
+  theme: themeSchema
+}).strict()
+
+export const storedSettingsSchema = settingsSaveSchema.extend({
   authorizedRoot: z.string().max(2000).optional()
 })
 
@@ -33,6 +36,15 @@ export const sessionRenameSchema = z.object({
 })
 
 export const sessionDeleteSchema = z.object({ id: idSchema })
+
+export const sessionContextUpdateSchema = z.object({
+  id: idSchema,
+  mode: runModeSchema.optional(),
+  knowledgeBaseId: idSchema.nullable().optional()
+}).strict().refine(
+  ({ mode, knowledgeBaseId }) => mode !== undefined || knowledgeBaseId !== undefined,
+  '至少需要更新一个会话上下文字段'
+)
 
 export const chatRequestSchema = z.object({
   requestId: idSchema,
@@ -68,7 +80,19 @@ export const artifactUpdateSchema = z.object({
 export const artifactDeleteSchema = z.object({ id: idSchema })
 export const artifactExportSchema = z.object({ id: idSchema })
 
-export const toolSetEnabledSchema = z.object({ name: z.string().min(1).max(100), enabled: z.boolean() })
+export const toolNameSchema = z.enum([
+  'list_workspace_files',
+  'read_text_file',
+  'save_note',
+  'get_system_info'
+])
+export const toolEnabledPreferencesSchema = z.object({
+  list_workspace_files: z.boolean().optional(),
+  read_text_file: z.boolean().optional(),
+  save_note: z.boolean().optional(),
+  get_system_info: z.boolean().optional()
+}).strict()
+export const toolSetEnabledSchema = z.object({ name: toolNameSchema, enabled: z.boolean() }).strict()
 export const toolConfirmSchema = z.object({ requestId: idSchema, toolCallId: z.string().min(1).max(200), allowed: z.boolean() })
 export const externalUrlSchema = z.object({ url: z.string().url().refine((value) => ['http:', 'https:'].includes(new URL(value).protocol)) })
 

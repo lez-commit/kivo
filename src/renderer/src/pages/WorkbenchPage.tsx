@@ -23,11 +23,13 @@ export function WorkbenchPage(): React.JSX.Element {
     <main className={styles.page}>
       <TopBar />
       <section className={styles.hero}>
-        <BrandLogo size="workbench" />
-        <p className={styles.tagline}>个人 AI 工作台</p>
-        <h1>你好，准备好探索你的<span>知识</span>了吗？</h1>
-        <p className={styles.subtitle}>你可以随时提问，或从你的资料中获取洞察和灵感</p>
-        <Composer value={draft} onChange={setDraft} onSend={send} variant="workbench" autoFocus />
+        <div className={styles.intro}>
+          <BrandLogo size="workbench" />
+          <p className={styles.tagline}>个人 AI 工作台</p>
+          <h1>你好，准备好探索你的<span>知识</span>了吗？</h1>
+          <p className={styles.subtitle}>你可以随时提问，或从你的资料中获取洞察和灵感</p>
+        </div>
+        <Composer className={styles.composer} value={draft} onChange={setDraft} onSend={send} variant="workbench" autoFocus />
         <SkillLauncher variant="cards" className={styles.skills} />
       </section>
       <footer className={styles.footer}><PrivacyNote shield /></footer>

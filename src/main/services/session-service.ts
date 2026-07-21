@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import type { ChatMessage, ChatSession, RunMode } from '../../shared/types'
+import type { ChatMessage, ChatSession, RunMode, SessionContextPatch } from '../../shared/types'
 import {
   idSchema,
   runModeSchema,
@@ -142,15 +142,15 @@ export class SessionService {
 
   async setContext(
     id: string,
-    patch: Partial<Pick<ChatSession, 'mode' | 'knowledgeBaseId' | 'toolsEnabled'>>
+    patch: SessionContextPatch & { toolsEnabled?: boolean }
   ): Promise<ChatSession> {
     const sessionId = idSchema.parse(id)
     return this.mutateSession(sessionId, (session) => {
       if (patch.mode !== undefined) session.mode = runModeSchema.parse(patch.mode)
-      if ('knowledgeBaseId' in patch) {
-        session.knowledgeBaseId = patch.knowledgeBaseId
-          ? idSchema.parse(patch.knowledgeBaseId)
-          : undefined
+      if (patch.knowledgeBaseId !== undefined) {
+        session.knowledgeBaseId = patch.knowledgeBaseId === null
+          ? undefined
+          : idSchema.parse(patch.knowledgeBaseId)
       }
       if (patch.toolsEnabled !== undefined) session.toolsEnabled = patch.toolsEnabled
     })

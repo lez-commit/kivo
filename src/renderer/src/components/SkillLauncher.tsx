@@ -12,6 +12,13 @@ const skillIcons: Record<SkillDefinition['id'], LucideIcon> = {
   'study-notes': NotebookPen
 }
 
+const cardDescriptions: Record<SkillDefinition['id'], React.ReactNode> = {
+  'find-answer': <>基于你的知识库<br />精准查找信息</>,
+  'summarize-document': <>快速提炼要点<br />生成摘要</>,
+  'meeting-minutes': <>提取关键信息<br />生成结构化纪要</>,
+  'study-notes': <>针对主题生成<br />系统化笔记</>
+}
+
 interface SkillLauncherProps {
   variant?: 'pills' | 'cards'
   className?: string
@@ -50,7 +57,7 @@ export function SkillLauncher({ variant = 'cards', className }: SkillLauncherPro
           <button type="button" className={styles.card} key={skill.id} onClick={() => void selectSkill(skill.id)}>
             <span className={styles.icon}><Icon aria-hidden="true" /></span>
             <strong>{skill.name}</strong>
-            <small>{skill.description}</small>
+            <small>{cardDescriptions[skill.id]}</small>
             <ArrowRight className={styles.arrow} aria-hidden="true" />
           </button>
         )

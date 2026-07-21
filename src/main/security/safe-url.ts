@@ -269,7 +269,7 @@ function ensureSupportedContentType(contentType: string): void {
   }
 }
 
-async function readBoundedBody(response: IncomingMessage, maxBytes: number, deadline: number): Promise<Buffer> {
+export async function readBoundedBody(response: IncomingMessage, maxBytes: number, deadline: number): Promise<Buffer> {
   const declaredLength = Number(response.headers['content-length'])
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     response.destroy()

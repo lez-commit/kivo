@@ -10,6 +10,7 @@ import type {
   ToolDefinition
 } from '../../shared/types'
 import { chatRequestSchema, chatStopSchema, idSchema } from '../../shared/schemas'
+import { assertValidSkillOutput } from '../../shared/skill-output'
 import { BUILTIN_SKILLS } from '../../shared/skills'
 import { SessionService } from './session-service'
 import {
@@ -99,6 +100,8 @@ interface ActiveRequest {
   sessionId: string
   messageId: string
   controller: AbortController
+  settled: Promise<void>
+  markSettled: () => void
 }
 
 interface GenerateOptions {
@@ -143,6 +146,8 @@ export class ChatService {
   private readonly maxAgentRounds: number
   private readonly activeByRequest = new Map<string, ActiveRequest>()
   private readonly activeBySession = new Map<string, string>()
+  private shuttingDown = false
+  private shutdownPromise?: Promise<void>
 
   constructor(options: ChatServiceOptions) {
     this.sessions = options.sessions
@@ -185,6 +190,16 @@ export class ChatService {
     return this.stop({ requestId, sessionId: id })
   }
 
+  shutdown(): Promise<void> {
+    if (this.shutdownPromise) return this.shutdownPromise
+
+    this.shuttingDown = true
+    const activeRequests = [...this.activeByRequest.values()]
+    for (const active of activeRequests) active.controller.abort()
+    this.shutdownPromise = Promise.all(activeRequests.map((active) => active.settled)).then(() => undefined)
+    return this.shutdownPromise
+  }
+
   async regenerate(input: RegenerateInput, emit?: ChatEventSink): Promise<ChatMessage> {
     const sessionId = idSchema.parse(input.sessionId)
     if (this.activeBySession.has(sessionId)) throw new Error('该会话正在生成回答')
@@ -217,10 +232,10 @@ export class ChatService {
   }
 
   private async generate(request: ChatRequest, options: GenerateOptions): Promise<ChatMessage> {
+    if (this.shuttingDown) throw createAbortError()
     if (this.activeByRequest.has(request.requestId)) throw new Error('requestId 正在使用')
     if (this.activeBySession.has(request.sessionId)) throw new Error('该会话正在生成回答')
 
-    const session = await this.sessions.require(request.sessionId)
     const assistantMessage = createMessage(
       idSchema.parse(this.createId()),
       request.sessionId,
@@ -231,11 +246,17 @@ export class ChatService {
       request.requestId
     )
     assistantMessage.skillId = request.skillId
+    let markSettled: (() => void) | undefined
+    const settled = new Promise<void>((resolve) => {
+      markSettled = resolve
+    })
     const active: ActiveRequest = {
       requestId: request.requestId,
       sessionId: request.sessionId,
       messageId: assistantMessage.id,
-      controller: new AbortController()
+      controller: new AbortController(),
+      settled,
+      markSettled: () => markSettled?.()
     }
     this.activeByRequest.set(request.requestId, active)
     this.activeBySession.set(request.sessionId, request.requestId)
@@ -250,6 +271,12 @@ export class ChatService {
     let content = ''
     let citations: Citation[] | undefined
     try {
+      const requiresKnowledge = request.mode === 'knowledge' || request.skillId === 'find-answer'
+      if (requiresKnowledge && !request.knowledgeBaseId) {
+        throw new Error('资料问答需要先选择知识库')
+      }
+
+      const session = await this.sessions.require(request.sessionId)
       if (options.appendUser) {
         const userMessage = createMessage(
           idSchema.parse(this.createId()),
@@ -274,7 +301,8 @@ export class ChatService {
           content: [
             `快捷任务：${skill.name}（模板版本 ${skill.version}）`,
             skill.promptTemplate,
-            `请严格使用以下结构输出：${skill.outputSections.join('、')}`
+            `请严格使用以下结构输出：${skill.outputSections.join('、')}`,
+            '每个章节都必须使用对应名称的 Markdown 二级标题（##），不得省略或改名。'
           ].join('\n')
         })
       }
@@ -328,6 +356,8 @@ export class ChatService {
         })
       }
 
+      if (skill) assertValidSkillOutput(skill.id, content)
+
       const completed = await this.sessions.updateMessage(request.sessionId, assistantMessage.id, {
         content,
         status: 'complete',
@@ -376,6 +406,7 @@ export class ChatService {
           this.activeBySession.delete(request.sessionId)
         }
       }
+      active.markSettled()
     }
   }
 }

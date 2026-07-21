@@ -1,5 +1,6 @@
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
 import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai'
+import { BUILTIN_SKILLS } from '../../shared/skills'
 import type { TestConnectionResult } from '../../shared/types'
 
 export type ProviderMessageRole = 'system' | 'user' | 'assistant' | 'tool'
@@ -66,6 +67,22 @@ async function abortableDelay(delayMs: number, signal: AbortSignal): Promise<voi
 
 function defaultMockResponse(messages: ProviderMessage[]): string {
   const question = [...messages].reverse().find((message) => message.role === 'user')?.content ?? '你的问题'
+  const skill = BUILTIN_SKILLS.find((candidate) =>
+    messages.some((message) => message.role === 'system' && message.content.includes(`快捷任务：${candidate.name}`))
+  )
+  if (skill) {
+    return [
+      '当前未配置聊天模型 API Key，Kivo 正在使用本地演示模式。',
+      '',
+      ...skill.outputSections.flatMap((section) => [
+        `## ${section}`,
+        section === '来源'
+          ? '- [来源 1] 当前知识库命中资料'
+          : `已根据“${question}”生成该章节的演示内容。`,
+        ''
+      ])
+    ].join('\n').trim()
+  }
   return [
     '当前未配置聊天模型 API Key，Kivo 正在使用本地演示模式。',
     '',

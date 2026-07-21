@@ -53,6 +53,11 @@ export interface ChatSession {
   messages: ChatMessage[]
 }
 
+export interface SessionContextPatch {
+  mode?: RunMode
+  knowledgeBaseId?: string | null
+}
+
 export type SourceStatus = 'queued' | 'indexing' | 'ready' | 'error'
 
 export interface KnowledgeSource {
@@ -105,6 +110,8 @@ export interface ToolDefinition {
   inputSchema: Record<string, unknown>
 }
 
+export type ToolEnabledPreferences = Partial<Record<ToolDefinition['name'], boolean>>
+
 export type ToolCallStatus = 'pending' | 'awaiting-confirmation' | 'running' | 'success' | 'error' | 'rejected'
 
 export interface ToolCallEvent {
@@ -144,6 +151,17 @@ export interface ImportProgressEvent {
   progress: number
   stage: 'reading' | 'parsing' | 'splitting' | 'embedding' | 'saving' | 'complete' | 'error'
   message: string
+}
+
+export interface KnowledgeImportFailure {
+  sourceId?: string
+  sourceName: string
+  message: string
+}
+
+export interface KnowledgeImportFilesResult {
+  knowledgeBase: KnowledgeBase
+  failures: KnowledgeImportFailure[]
 }
 
 export interface ToolConnectionState {

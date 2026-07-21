@@ -20,6 +20,39 @@
   margin-top: -1px;
 }
 
+.welcome {
+  padding-top: 27px;
+  padding-right: 23px;
+  padding-left: 23px;
+}
+
+.welcome .leftButton {
+  width: 54px;
+  height: 54px;
+}
+
+.welcome .leftButton svg {
+  width: 32px;
+  height: 32px;
+}
+
+.welcome .importButton {
+  min-width: 313px;
+  height: 72px;
+  border-radius: 36px;
+}
+
+.bar:not(.welcome) {
+  padding-top: 31px;
+}
+
+.bar:not(.welcome) .importButton {
+  position: relative;
+  left: -110px;
+  min-width: 276px;
+  height: 60px;
+}
+
 .importButton {
   display: inline-flex;
   align-items: center;
@@ -84,6 +117,10 @@
   .bar {
     height: 82px;
     padding: 18px 22px 0;
+  }
+
+  .bar:not(.welcome) .importButton {
+    left: 0;
   }
 
   .importButton {

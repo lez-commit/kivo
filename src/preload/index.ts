@@ -12,6 +12,7 @@ const api: DeskMindAPI = {
   sessions: {
     create: (title = '新对话') => ipcRenderer.invoke(IPC.SESSION_CREATE, { title }),
     rename: (id, title) => ipcRenderer.invoke(IPC.SESSION_RENAME, { id, title }),
+    setContext: (id, patch) => ipcRenderer.invoke(IPC.SESSION_SET_CONTEXT, { id, ...patch }),
     remove: (id) => ipcRenderer.invoke(IPC.SESSION_DELETE, { id })
   },
   chat: {
@@ -51,6 +52,7 @@ const api: DeskMindAPI = {
   },
   tools: {
     getState: () => ipcRenderer.invoke(IPC.TOOLS_GET_STATE),
+    reconnect: () => ipcRenderer.invoke(IPC.TOOLS_RECONNECT),
     setEnabled: (name, enabled) => ipcRenderer.invoke(IPC.TOOLS_SET_ENABLED, { name, enabled }),
     confirm: (requestId, toolCallId, allowed) =>
       ipcRenderer.invoke(IPC.TOOLS_CONFIRM, { requestId, toolCallId, allowed })

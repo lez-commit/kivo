@@ -206,6 +206,37 @@ describe('knowledge service', () => {
       code: 'CHUNK_LIMIT'
     })
   })
+
+  it('keeps successful files and reports individual failures during a batch import', async () => {
+    const directory = await makeTemporaryDirectory('kivo-batch-import-')
+    const documents = join(directory, 'documents')
+    await import('node:fs/promises').then(({ mkdir }) => mkdir(documents))
+    const oversized = join(documents, 'too-large.txt')
+    const valid = join(documents, 'valid.md')
+    await Promise.all([
+      writeFile(oversized, 'this file is too large'),
+      writeFile(valid, 'apple')
+    ])
+
+    const service = new KnowledgeService({
+      dataDir: join(directory, 'data'),
+      authorizedRoot: documents,
+      embeddingProvider: new TopicEmbeddingProvider(),
+      limits: { maxFileBytes: 8 }
+    })
+    const knowledgeBase = await service.createKnowledgeBase('Batch')
+    const result = await service.importFiles(knowledgeBase.id, [oversized, valid])
+
+    expect(result.failures).toEqual([
+      expect.objectContaining({ sourceName: 'too-large.txt', message: expect.stringContaining('8') })
+    ])
+    expect(result.knowledgeBase.sources).toEqual([
+      expect.objectContaining({ name: 'valid.md', status: 'ready' })
+    ])
+    await expect(service.getKnowledgeBase(knowledgeBase.id)).resolves.toMatchObject({
+      sources: [expect.objectContaining({ name: 'valid.md', status: 'ready' })]
+    })
+  })
 })
 
 describe('structured web parser', () => {

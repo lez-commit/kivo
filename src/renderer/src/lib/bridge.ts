@@ -1,4 +1,5 @@
 import { BUILTIN_SKILLS } from '@shared/skills'
+import { assertValidSkillOutput } from '@shared/skill-output'
 import type {
   AppBootstrap,
   Artifact,
@@ -17,7 +18,7 @@ import type {
 } from '@shared/types'
 import type { DeskMindAPI } from '../../../preload/api'
 
-const MOCK_STORAGE_KEY = 'kivo:mock-data:v1'
+const MOCK_STORAGE_KEY = 'kivo:mock-data:v2'
 
 const uid = (): string => {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
@@ -68,11 +69,14 @@ const mockTools: ToolDefinition[] = [
 
 const sampleSessions = (): ChatSession[] => {
   const titles = ['RAG 检索优化方案', 'LangChain 工具调用原理', 'MCP 协议详解', '向量数据库选型对比', 'Agent 设计模式总结']
+  const todayAt1024 = new Date()
+  todayAt1024.setHours(10, 24, 0, 0)
+  const offsets = [0, 1, 1, 2, 3]
   return titles.map((title, index) => ({
     id: uid(),
     title,
     createdAt: now - (index + 1) * 86_400_000,
-    updatedAt: now - index * 72_000_000,
+    updatedAt: todayAt1024.getTime() - (offsets[index] ?? index) * 86_400_000,
     mode: 'smart',
     toolsEnabled: true,
     messages: []
@@ -143,14 +147,17 @@ const clearRequestTimers = (requestId: string): void => {
 }
 
 const responseFor = (request: ChatRequest): string => {
+  if (request.skillId === 'find-answer') {
+    return '## 直接回答\n\n应先确认目标与约束，再以可验证、可追溯的方式推进。\n\n## 关键依据\n\n- 资料强调本地保存和来源追踪。\n- 对资料没有覆盖的信息，不应直接推断。\n\n## 来源\n\n- [来源 1] 示例资料.md'
+  }
   if (request.skillId === 'meeting-minutes') {
-    return '## 会议纪要\n\n### 讨论要点\n- 已梳理输入中的核心议题与背景。\n- 对存在分歧的部分保留了待确认标记。\n\n### 决策\n1. 优先完成高价值事项。\n2. 下一次会议前同步进展。\n\n### 行动项\n| 事项 | 负责人 | 截止时间 |\n| --- | --- | --- |\n| 补充需求细节 | 待确认 | 待确认 |\n| 输出执行计划 | 待确认 | 待确认 |'
+    return '## 会议概览\n\n本次会议围绕输入中的核心议题展开，时间与参会人待确认。\n\n## 讨论要点\n\n- 已梳理核心议题与背景。\n- 对存在分歧的内容保留待确认标记。\n\n## 决策\n\n1. 优先完成高价值事项。\n2. 下一次会议前同步进展。\n\n## 行动项\n\n| 事项 | 负责人 | 截止时间 |\n| --- | --- | --- |\n| 补充需求细节 | 待确认 | 待确认 |\n| 输出执行计划 | 待确认 | 待确认 |\n\n## 待确认\n\n- 会议日期、参会人和行动项负责人。'
   }
   if (request.skillId === 'summarize-document') {
-    return '## 文档摘要\n\n**一句话摘要：** 这份资料围绕核心问题给出了背景、方法与执行建议。\n\n### 核心要点\n- 先明确目标和约束，再选择实施路径。\n- 关键结论需要可追溯到原始资料。\n- 建议通过小范围验证降低实施风险。'
+    return '## 一句话摘要\n\n这份资料围绕核心问题给出了背景、方法与执行建议。\n\n## 核心要点\n\n- 先明确目标和约束，再选择实施路径。\n- 关键结论需要可追溯到原始资料。\n- 建议通过小范围验证降低实施风险。\n\n## 关键数据\n\n- 原始资料未提供可核验的量化数据。\n\n## 待确认事项\n\n- 实施范围、负责人和验收时间。'
   }
   if (request.skillId === 'study-notes') {
-    return '## 学习笔记\n\n### 学习目标\n理解主题的核心概念，并能用自己的语言解释。\n\n### 核心概念\n1. **输入与上下文**：决定系统可以利用哪些信息。\n2. **推理与工具**：帮助完成查询、计算和受控操作。\n3. **输出验证**：检查答案是否准确且有来源。\n\n### 自测问题\n- 什么情况下应该使用资料检索？\n- 工具执行前为什么需要确认？'
+    return '## 学习目标\n\n理解主题的核心概念，并能用自己的语言解释。\n\n## 核心概念\n\n1. **输入与上下文**：决定系统可以利用哪些信息。\n2. **推理与工具**：帮助完成查询、计算和受控操作。\n3. **输出验证**：检查答案是否准确且有来源。\n\n## 原理与例子\n\n检索先找到相关片段，再让模型依据片段回答；例如提问项目规范时只引用命中的规范内容。\n\n## 知识卡片\n\n- 正面：为什么需要来源？\n- 背面：便于核验结论并降低幻觉风险。\n\n## 自测问题\n\n- 什么情况下应该使用资料检索？\n- 工具执行前为什么需要确认？'
   }
   if (request.mode === 'tools') {
     return '工具已按受控流程处理。执行状态和参数记录在上方工具卡片中，你可以继续追问或调整要求。'
@@ -236,10 +243,31 @@ const mockApi: DeskMindAPI = {
       toolsEnabled: true,
       messages: []
     }),
+    setContext: async (id, patch) => {
+      const session = loadMockBootstrap().sessions.find((item) => item.id === id)
+      if (!session) throw new Error('会话不存在')
+      return {
+        ...session,
+        ...(patch.mode !== undefined ? { mode: patch.mode } : {}),
+        ...(patch.knowledgeBaseId !== undefined
+          ? { knowledgeBaseId: patch.knowledgeBaseId ?? undefined }
+          : {}),
+        updatedAt: Date.now()
+      }
+    },
     remove: async () => undefined
   },
   chat: {
     send: async (request) => {
+      if ((request.mode === 'knowledge' || request.skillId === 'find-answer') && !request.knowledgeBaseId) {
+        schedule(request.requestId, () => emitChat({
+          type: 'error',
+          requestId: request.requestId,
+          sessionId: request.sessionId,
+          error: '资料问答需要先选择知识库'
+        }), 0)
+        return { requestId: request.requestId }
+      }
       if (request.mode === 'tools') {
         const isWrite = /保存|写入|笔记/.test(request.content)
         const tool: ToolCallEvent = {
@@ -273,7 +301,16 @@ const mockApi: DeskMindAPI = {
       emitChat({ type: 'stopped', requestId, sessionId, messageId: '' })
     },
     regenerate: async (sessionId, _messageId, requestId) => {
-      schedule(requestId, () => streamMockResponse({ requestId, sessionId, content: '重新生成', mode: 'smart' }), 90)
+      const session = loadMockBootstrap().sessions.find((item) => item.id === sessionId)
+      const userMessage = [...(session?.messages ?? [])].reverse().find((message) => message.role === 'user')
+      schedule(requestId, () => streamMockResponse({
+        requestId,
+        sessionId,
+        content: userMessage?.content ?? '重新生成',
+        mode: session?.mode ?? 'smart',
+        knowledgeBaseId: session?.knowledgeBaseId,
+        skillId: userMessage?.skillId as ChatRequest['skillId']
+      }), 90)
       return { requestId }
     },
     onEvent: (callback) => {
@@ -325,22 +362,25 @@ const mockApi: DeskMindAPI = {
         }), index * 170)
       })
       return {
-        ...(base ?? { id: knowledgeBaseId, name: '我的知识库', createdAt: Date.now(), sources: [] }),
-        updatedAt: Date.now(),
-        chunkCount: (base?.chunkCount ?? 0) + 6,
-        sources: [
-          ...(base?.sources ?? []),
-          {
-            id: sourceId,
-            knowledgeBaseId,
-            type: 'file',
-            name: '本地示例资料.md',
-            bytes: 12_480,
-            chunkCount: 6,
-            status: 'ready',
-            importedAt: Date.now()
-          }
-        ]
+        knowledgeBase: {
+          ...(base ?? { id: knowledgeBaseId, name: '我的知识库', createdAt: Date.now(), sources: [] }),
+          updatedAt: Date.now(),
+          chunkCount: (base?.chunkCount ?? 0) + 6,
+          sources: [
+            ...(base?.sources ?? []),
+            {
+              id: sourceId,
+              knowledgeBaseId,
+              type: 'file',
+              name: '本地示例资料.md',
+              bytes: 12_480,
+              chunkCount: 6,
+              status: 'ready',
+              importedAt: Date.now()
+            }
+          ]
+        },
+        failures: []
       }
     },
     importUrl: async (knowledgeBaseId, url) => {
@@ -373,7 +413,10 @@ const mockApi: DeskMindAPI = {
     }
   },
   artifacts: {
-    create: async (input) => ({ id: uid(), ...input, createdAt: Date.now(), updatedAt: Date.now() }),
+    create: async (input) => {
+      assertValidSkillOutput(input.skillId, input.content)
+      return { id: uid(), ...input, createdAt: Date.now(), updatedAt: Date.now() }
+    },
     update: async (id, patch) => {
       const current = loadMockBootstrap().artifacts.find((item) => item.id === id)
       return { ...(current ?? { id, title: '未命名成果', content: '', createdAt: Date.now() }), ...patch, updatedAt: Date.now() }
@@ -394,6 +437,7 @@ const mockApi: DeskMindAPI = {
   },
   tools: {
     getState: async () => loadMockBootstrap().tools,
+    reconnect: async () => ({ ...loadMockBootstrap().tools, connected: true, error: undefined }),
     setEnabled: async (name, enabled) => {
       const state = loadMockBootstrap().tools
       return { ...state, tools: state.tools.map((tool) => tool.name === name ? { ...tool, enabled } : tool) }
@@ -420,8 +464,9 @@ const mockApi: DeskMindAPI = {
 
 const nativeApi = typeof window !== 'undefined' ? window.deskMind : undefined
 
-export const bridge: DeskMindAPI & { isMock: boolean } = Object.assign(nativeApi ?? mockApi, {
+export const bridge: DeskMindAPI & { isMock: boolean } = {
+  ...(nativeApi ?? mockApi),
   isMock: !nativeApi
-})
+}
 
 export { uid }

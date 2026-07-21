@@ -3,6 +3,7 @@
   "productName": "Kivo",
   "version": "0.1.0",
   "description": "A private, local-first personal AI workbench.",
+  "author": "Kivo Contributors",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -13,9 +14,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "pnpm typecheck && electron-vite build",
+    "verify": "pnpm typecheck && pnpm test && electron-vite build",
     "preview": "electron-vite preview",
-    "pack:mac": "pnpm build && electron-builder --mac dir",
-    "pack:win": "pnpm build && electron-builder --win nsis"
+    "pack:mac": "pnpm build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir --publish never",
+    "pack:win": "pnpm build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "@langchain/core": "^0.3.72",
@@ -46,5 +48,8 @@
     "vite": "6.4.2",
     "vitest": "^3.2.4"
   },
-  "packageManager": "pnpm@11.10.0"
+  "packageManager": "pnpm@11.10.0",
+  "engines": {
+    "node": ">=20.18.0"
+  }
 }

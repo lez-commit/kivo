@@ -1,7 +1,13 @@
 import { createRequire } from 'node:module'
 import Store from 'electron-store'
-import type { PublicSettings, TestConnectionResult } from '../../shared/types'
-import { secretSaveSchema, settingsSaveSchema } from '../../shared/schemas'
+import type { PublicSettings, TestConnectionResult, ToolEnabledPreferences } from '../../shared/types'
+import {
+  secretSaveSchema,
+  settingsSaveSchema,
+  storedSettingsSchema,
+  toolEnabledPreferencesSchema,
+  toolSetEnabledSchema
+} from '../../shared/schemas'
 import {
   createChatProvider,
   testEmbeddingProviderConnection,
@@ -22,11 +28,12 @@ export interface SettingsStorage {
   delete(key: string): void
 }
 
-type EditableSettings = ReturnType<typeof settingsSaveSchema.parse>
+type EditableSettings = ReturnType<typeof storedSettingsSchema.parse>
 
 interface StoredSettingsSchema {
   preferences: EditableSettings
   secrets: Partial<Record<ProviderKind, string>>
+  toolPreferences: ToolEnabledPreferences
 }
 
 export interface SettingsServiceOptions {
@@ -56,7 +63,8 @@ class ElectronSettingsStorage implements SettingsStorage {
       name,
       defaults: {
         preferences: DEFAULT_SETTINGS,
-        secrets: {}
+        secrets: {},
+        toolPreferences: {}
       }
     })
   }
@@ -95,7 +103,7 @@ function mergeSettings(raw: unknown): EditableSettings {
     chat: { ...DEFAULT_SETTINGS.chat, ...value.chat },
     embedding: { ...DEFAULT_SETTINGS.embedding, ...value.embedding }
   }
-  const parsed = settingsSaveSchema.safeParse(candidate)
+  const parsed = storedSettingsSchema.safeParse(candidate)
   return parsed.success ? parsed.data : structuredClone(DEFAULT_SETTINGS)
 }
 
@@ -118,9 +126,36 @@ export class SettingsService {
   }
 
   saveSettings(input: unknown): PublicSettings {
-    const settings = settingsSaveSchema.parse(input)
+    const settings = {
+      ...settingsSaveSchema.parse(input),
+      authorizedRoot: this.getEditableSettings().authorizedRoot
+    }
     this.storage.set('preferences', settings)
     return this.getPublicSettings()
+  }
+
+  setAuthorizedRoot(root?: string): PublicSettings {
+    const current = this.getEditableSettings()
+    const settings = storedSettingsSchema.parse({ ...current, authorizedRoot: root })
+    this.storage.set('preferences', settings)
+    return this.getPublicSettings()
+  }
+
+  getToolEnabledPreferences(): ToolEnabledPreferences {
+    const parsed = toolEnabledPreferencesSchema.safeParse(
+      this.storage.get<unknown>('toolPreferences', {})
+    )
+    return parsed.success ? structuredClone(parsed.data) : {}
+  }
+
+  setToolEnabled(input: unknown): ToolEnabledPreferences {
+    const { name, enabled } = toolSetEnabledSchema.parse(input)
+    const preferences = toolEnabledPreferencesSchema.parse({
+      ...this.getToolEnabledPreferences(),
+      [name]: enabled
+    })
+    this.storage.set('toolPreferences', preferences)
+    return structuredClone(preferences)
   }
 
   setApiKey(input: unknown): PublicSettings {

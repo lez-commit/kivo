@@ -1,5 +1,5 @@
-import { ArrowUp, Check, ChevronDown, CircleStop, Database, Paperclip, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowUp, Check, ChevronDown, CircleAlert, CircleStop, Database, Paperclip, Plus, X } from 'lucide-react'
+import { useId, useState } from 'react'
 import type { RunMode } from '@shared/types'
 import clsx from '../lib/clsx'
 import { useAppStore } from '../store/appStore'
@@ -32,6 +32,7 @@ export function Composer({
 }: ComposerProps): React.JSX.Element {
   const [modeOpen, setModeOpen] = useState(false)
   const [knowledgeOpen, setKnowledgeOpen] = useState(false)
+  const knowledgeHintId = useId()
   const activeSessionId = useAppStore((state) => state.activeSessionId)
   const session = useAppStore((state) => state.sessions.find((item) => item.id === state.activeSessionId))
   const preferredMode = useAppStore((state) => state.preferredMode)
@@ -44,12 +45,24 @@ export function Composer({
   const navigate = useAppStore((state) => state.navigate)
   const stopGeneration = useAppStore((state) => state.stopGeneration)
 
-  const mode = session?.mode ?? preferredMode
+  const contextualSession = variant === 'welcome' ? undefined : session
+  const mode = contextualSession?.mode ?? preferredMode
   const selectedMode = modeOptions.find((option) => option.value === mode) ?? modeOptions[0]!
-  const selectedKnowledge = knowledgeBases.find((item) => item.id === session?.knowledgeBaseId)
+  const selectedKnowledge = knowledgeBases.find((item) => item.id === contextualSession?.knowledgeBaseId)
   const selectedSkill = skills.find((item) => item.id === selectedSkillId)
   const isSending = Boolean(activeSessionId && activeRequests[activeSessionId])
-  const canSend = Boolean(value.trim()) && !isSending
+  const requiresKnowledge = mode === 'knowledge' || selectedSkillId === 'find-answer'
+  const missingKnowledge = requiresKnowledge && !selectedKnowledge
+  const canSend = Boolean(value.trim()) && !isSending && !missingKnowledge
+
+  const handleKnowledgeRequiredAction = (): void => {
+    if (variant !== 'welcome' && knowledgeBases.length > 0) {
+      setModeOpen(false)
+      setKnowledgeOpen(true)
+      return
+    }
+    navigate('knowledge')
+  }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -68,14 +81,26 @@ export function Composer({
         className={styles.input}
         placeholder={selectedSkill ? `输入内容，开始“${selectedSkill.name}”...` : '输入问题，粘贴网页链接，或拖入文件...'}
         aria-label="输入问题或任务"
+        aria-invalid={missingKnowledge}
+        aria-describedby={missingKnowledge ? knowledgeHintId : undefined}
       />
 
-      {variant !== 'compact' && <span className={styles.dotPattern} aria-hidden="true" />}
+      {variant === 'workbench' && <span className={styles.dotPattern} aria-hidden="true" />}
+
+      {missingKnowledge && (
+        <div id={knowledgeHintId} className={styles.knowledgeRequired} role="alert">
+          <CircleAlert aria-hidden="true" />
+          <span>{selectedSkillId === 'find-answer' ? '从资料中查找答案需要知识库' : '资料问答需要知识库'}</span>
+          <button type="button" onClick={handleKnowledgeRequiredAction}>
+            {knowledgeBases.length > 0 && variant !== 'welcome' ? '选择知识库' : '前往知识库'}
+          </button>
+        </div>
+      )}
 
       <div className={styles.controls}>
         <div className={styles.leftControls}>
           <IconButton
-            icon={variant === 'welcome' ? Plus : Paperclip}
+            icon={variant === 'compact' ? Paperclip : Plus}
             label="导入资料"
             size={variant === 'compact' ? 'medium' : 'large'}
             onClick={() => navigate('knowledge')}

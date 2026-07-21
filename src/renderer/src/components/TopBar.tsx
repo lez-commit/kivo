@@ -1,5 +1,6 @@
-import { FolderOpen, HelpCircle, PanelLeft, PlugZap, Sun, Moon, X } from 'lucide-react'
+import { FolderOpen, HelpCircle, PanelLeft, Plug, Sun, Moon, X } from 'lucide-react'
 import { useState } from 'react'
+import clsx from '../lib/clsx'
 import { useAppStore } from '../store/appStore'
 import { IconButton } from './IconButton'
 import styles from './TopBar.module.css'
@@ -23,7 +24,7 @@ export function TopBar({ welcome = false }: TopBarProps): React.JSX.Element {
   }
 
   return (
-    <header className={styles.bar}>
+    <header className={clsx(styles.bar, welcome && styles.welcome)}>
       {welcome ? (
         <IconButton icon={PanelLeft} label="打开工作台" tone="ghost" className={styles.leftButton} onClick={openWorkbench} />
       ) : <span />}
@@ -36,7 +37,7 @@ export function TopBar({ welcome = false }: TopBarProps): React.JSX.Element {
       {!welcome && (
         <div className={styles.actions}>
           <IconButton
-            icon={PlugZap}
+            icon={Plug}
             label={tools.connected ? '内置工具已连接' : '内置工具未连接'}
             indicator={tools.connected ? 'online' : 'offline'}
             onClick={() => navigate('tools')}

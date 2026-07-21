@@ -13,6 +13,7 @@ const displayNames: Record<string, string> = {
 
 export function ToolsPage(): React.JSX.Element {
   const tools = useAppStore((state) => state.tools)
+  const reconnectTools = useAppStore((state) => state.reconnectTools)
   const setToolEnabled = useAppStore((state) => state.setToolEnabled)
 
   return (
@@ -35,7 +36,7 @@ export function ToolsPage(): React.JSX.Element {
 
         <div className={styles.sectionTitle}>
           <div><h2>可用工具</h2><p>{tools.tools.filter((tool) => tool.enabled).length}/{tools.tools.length} 已启用</p></div>
-          <button type="button" className={common.secondaryButton} onClick={() => window.location.reload()}><RefreshCw aria-hidden="true" />重新连接</button>
+          <button type="button" className={common.secondaryButton} onClick={() => void reconnectTools()}><RefreshCw aria-hidden="true" />重新连接</button>
         </div>
 
         <section className={styles.toolList} aria-label="内置 MCP 工具">

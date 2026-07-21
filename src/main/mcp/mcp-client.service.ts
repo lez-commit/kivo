@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import type { ToolConnectionState, ToolDefinition } from '../../shared/types'
+import type { ToolConnectionState, ToolDefinition, ToolEnabledPreferences } from '../../shared/types'
 import {
   mcpListFilesSchema,
   mcpReadFileSchema,
@@ -28,12 +28,18 @@ export class McpClientService {
     tools: [],
     error: '尚未连接'
   }
-  private enabled = new Map<string, boolean>()
+  private readonly enabled = new Map<ToolDefinition['name'], boolean>()
 
   constructor(
     private readonly workspaceRoot: string,
-    private readonly notesRoot: string
-  ) {}
+    private readonly notesRoot: string,
+    enabled: ToolEnabledPreferences = {}
+  ) {
+    for (const name of Object.keys(enabled) as ToolDefinition['name'][]) {
+      const value = enabled[name]
+      if (value !== undefined) this.enabled.set(name, value)
+    }
+  }
 
   async connect(): Promise<ToolConnectionState> {
     if (this.client) return this.getState()
@@ -74,10 +80,15 @@ export class McpClientService {
     return structuredClone(this.state)
   }
 
-  setEnabled(name: string, enabled: boolean): ToolConnectionState {
+  setEnabled(name: ToolDefinition['name'], enabled: boolean): ToolConnectionState {
     this.enabled.set(name, enabled)
     this.state.tools = this.state.tools.map((tool) => (tool.name === name ? { ...tool, enabled } : tool))
     return this.getState()
+  }
+
+  async reconnect(): Promise<ToolConnectionState> {
+    await this.disconnect()
+    return this.connect()
   }
 
   async callTool(name: ToolDefinition['name'], args: unknown, signal?: AbortSignal): Promise<unknown> {
@@ -86,7 +97,7 @@ export class McpClientService {
     if (!this.client || !this.state.connected) throw new Error('MCP Server 未连接')
     const parsed = schemas[name].parse(args) as Record<string, unknown>
     if (signal?.aborted) throw new DOMException('已停止', 'AbortError')
-    const result = await this.client.callTool({ name, arguments: parsed })
+    const result = await this.client.callTool({ name, arguments: parsed }, undefined, { signal })
     if (result.isError) throw new Error('工具执行失败')
     return result.structuredContent ?? result.content
   }

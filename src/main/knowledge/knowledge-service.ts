@@ -7,6 +7,7 @@ import type {
   Citation,
   ImportProgressEvent,
   KnowledgeBase,
+  KnowledgeImportFilesResult,
   KnowledgeSource
 } from '../../shared/types'
 import { resolveExistingWithinRoot } from '../security/path-guard'
@@ -414,6 +415,32 @@ export class KnowledgeService {
         throw error
       }
     })
+  }
+
+  async importFiles(knowledgeBaseId: string, filePaths: string[]): Promise<KnowledgeImportFilesResult> {
+    const failures: KnowledgeImportFilesResult['failures'] = []
+
+    for (const filePath of filePaths) {
+      const before = new Set((await this.getKnowledgeBase(knowledgeBaseId)).sources.map((source) => source.id))
+      try {
+        await this.importFile(knowledgeBaseId, filePath)
+      } catch (error) {
+        const current = await this.getKnowledgeBase(knowledgeBaseId)
+        const failedSource = [...current.sources]
+          .reverse()
+          .find((source) => !before.has(source.id) && source.status === 'error')
+        failures.push({
+          sourceId: failedSource?.id,
+          sourceName: failedSource?.name ?? basename(filePath),
+          message: displayError(error)
+        })
+      }
+    }
+
+    return {
+      knowledgeBase: await this.getKnowledgeBase(knowledgeBaseId),
+      failures
+    }
   }
 
   async importUrl(

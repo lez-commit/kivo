@@ -88,6 +88,10 @@
   background: var(--primary-hover);
 }
 
+.primary:disabled {
+  opacity: 1;
+}
+
 .danger {
   color: var(--danger);
 }

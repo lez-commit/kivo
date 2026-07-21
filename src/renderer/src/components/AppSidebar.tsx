@@ -55,7 +55,12 @@ export function AppSidebar(): React.JSX.Element {
   const renameSession = useAppStore((state) => state.renameSession)
   const deleteSession = useAppStore((state) => state.deleteSession)
 
-  const visibleSessions = useMemo(() => sessions.slice(0, showAll ? 20 : 5), [sessions, showAll])
+  const visibleSessions = useMemo(
+    () => sessions
+      .filter((session) => !(session.title === '新对话' && session.messages.length === 0))
+      .slice(0, showAll ? 20 : 5),
+    [sessions, showAll]
+  )
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent): void => {
@@ -105,7 +110,7 @@ export function AppSidebar(): React.JSX.Element {
     <aside className={styles.sidebar} aria-label="主导航">
       <div className={styles.brandRow}>
         <BrandLogo size="sidebar" onClick={() => navigate('home')} />
-        <IconButton icon={ChevronLeft} label="折叠侧边栏" size="small" tone="ghost" onClick={toggleSidebar} />
+        <IconButton icon={ChevronLeft} label="折叠侧边栏" size="small" onClick={toggleSidebar} />
       </div>
 
       <button type="button" className={styles.newChat} onClick={() => void createSession()}>

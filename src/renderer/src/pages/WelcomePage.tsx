@@ -30,7 +30,7 @@ export function WelcomePage(): React.JSX.Element {
         </div>
         <SkillLauncher variant="pills" className={styles.skillsReveal} />
       </section>
-      <footer className={styles.footer}><PrivacyNote /></footer>
+      <footer className={styles.footer}><PrivacyNote prominent /></footer>
     </main>
   )
 }

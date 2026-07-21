@@ -13,14 +13,19 @@ import type {
   SkillDefinition,
   TestConnectionResult,
   ToolCallEvent,
-  ToolConnectionState
+  ToolConnectionState,
+  ToolDefinition
 } from '@shared/types'
 import { bridge, saveMockBootstrap, uid } from '../lib/bridge'
 
 interface ImportState {
+  knowledgeBaseId: string
+  sourceId: string
+  sourceName?: string
   progress: number
   message: string
   stage: ImportProgressEvent['stage']
+  updatedAt: number
 }
 
 interface SendOptions {
@@ -52,13 +57,13 @@ interface AppState {
   selectSession: (id: string) => void
   renameSession: (id: string, title: string) => Promise<void>
   deleteSession: (id: string) => Promise<void>
-  setRunMode: (mode: RunMode) => void
-  setKnowledgeBase: (id?: string) => void
+  setRunMode: (mode: RunMode) => Promise<void>
+  setKnowledgeBase: (id?: string) => Promise<void>
   selectSkill: (id?: SkillDefinition['id']) => Promise<void>
   sendMessage: (content: string, options?: SendOptions) => Promise<void>
   stopGeneration: () => Promise<void>
   regenerate: (message: ChatMessage) => Promise<void>
-  retryLast: () => Promise<void>
+  retryLast: (message?: ChatMessage) => Promise<void>
   handleChatEvent: (event: ChatStreamEvent) => void
   handleImportProgress: (event: ImportProgressEvent) => void
   createKnowledgeBase: (name: string) => Promise<void>
@@ -72,7 +77,8 @@ interface AppState {
   updateArtifact: (id: string, patch: { title?: string; content?: string }) => Promise<void>
   deleteArtifact: (id: string) => Promise<void>
   exportArtifact: (id: string) => Promise<void>
-  setToolEnabled: (name: string, enabled: boolean) => Promise<void>
+  reconnectTools: () => Promise<void>
+  setToolEnabled: (name: ToolDefinition['name'], enabled: boolean) => Promise<void>
   confirmTool: (tool: ToolCallEvent, allowed: boolean) => Promise<void>
   clearError: () => void
 }
@@ -151,9 +157,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ settings: next })
     try {
       const saved = await bridge.settings.save({
-        ...next,
         chat: { baseUrl: next.chat.baseUrl, model: next.chat.model },
-        embedding: { baseUrl: next.embedding.baseUrl, model: next.embedding.model }
+        embedding: { baseUrl: next.embedding.baseUrl, model: next.embedding.model },
+        temperature: next.temperature,
+        theme: next.theme
       })
       set({ settings: saved })
     } catch {
@@ -162,14 +169,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   createSession: async (title = '新对话') => {
+    const mode = get().preferredMode
     const created = await bridge.sessions.create(title)
-    const session = { ...created, mode: get().preferredMode }
+    const session = { ...created, mode }
     set((state) => ({
       sessions: [session, ...state.sessions.filter((item) => item.id !== session.id)],
       activeSessionId: session.id,
       view: 'chat',
       selectedSkillId: undefined
     }))
+    try {
+      await bridge.sessions.setContext(session.id, { mode })
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '会话模式保存失败' })
+    }
     return session
   },
 
@@ -199,22 +212,48 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  setRunMode: (mode) => {
+  setRunMode: async (mode) => {
     const id = get().activeSessionId
     if (!id) {
       set({ preferredMode: mode })
       return
     }
+    const previousMode = get().sessions.find((session) => session.id === id)?.mode
     set((state) => ({
       preferredMode: mode,
       sessions: replaceSession(state.sessions, id, (session) => ({ ...session, mode }))
     }))
+    try {
+      await bridge.sessions.setContext(id, { mode })
+    } catch (error) {
+      set((state) => ({
+        sessions: previousMode === undefined
+          ? state.sessions
+          : replaceSession(state.sessions, id, (session) =>
+            session.mode === mode ? { ...session, mode: previousMode } : session
+          ),
+        error: error instanceof Error ? error.message : '会话模式保存失败'
+      }))
+    }
   },
 
-  setKnowledgeBase: (knowledgeBaseId) => {
+  setKnowledgeBase: async (knowledgeBaseId) => {
     const id = get().activeSessionId
     if (!id) return
+    const previousKnowledgeBaseId = get().sessions.find((session) => session.id === id)?.knowledgeBaseId
     set((state) => ({ sessions: replaceSession(state.sessions, id, (session) => ({ ...session, knowledgeBaseId })) }))
+    try {
+      await bridge.sessions.setContext(id, { knowledgeBaseId: knowledgeBaseId ?? null })
+    } catch (error) {
+      set((state) => ({
+        sessions: replaceSession(state.sessions, id, (session) =>
+          session.knowledgeBaseId === knowledgeBaseId
+            ? { ...session, knowledgeBaseId: previousKnowledgeBaseId }
+            : session
+        ),
+        error: error instanceof Error ? error.message : '知识库选择保存失败'
+      }))
+    }
   },
 
   selectSkill: async (id) => {
@@ -222,9 +261,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (get().view === 'home' || !sessionId) {
       const skillName = get().skills.find((skill) => skill.id === id)?.name ?? '新对话'
       const created = await bridge.sessions.create(skillName)
-      const session = { ...created, mode: id === 'find-answer' ? 'knowledge' as const : get().preferredMode }
+      const mode = id === 'find-answer' ? 'knowledge' as const : get().preferredMode
+      const session = { ...created, mode }
       sessionId = session.id
       set((state) => ({ sessions: [session, ...state.sessions.filter((item) => item.id !== session.id)] }))
+      try {
+        await bridge.sessions.setContext(session.id, { mode })
+      } catch (error) {
+        set({ error: error instanceof Error ? error.message : '会话模式保存失败' })
+      }
     }
     set({ activeSessionId: sessionId, selectedSkillId: id, view: 'chat' })
   },
@@ -233,6 +278,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     const value = content.trim()
     if (!value) return
     let state = get()
+    const currentSession = state.view === 'home'
+      ? undefined
+      : state.sessions.find((item) => item.id === state.activeSessionId)
+    const skillId = options.skillId ?? state.selectedSkillId
+    const effectiveMode = currentSession?.mode ?? state.preferredMode
+    const selectedKnowledgeExists = Boolean(
+      currentSession?.knowledgeBaseId &&
+      state.knowledgeBases.some((base) => base.id === currentSession.knowledgeBaseId)
+    )
+    if ((effectiveMode === 'knowledge' || skillId === 'find-answer') && !selectedKnowledgeExists) {
+      set({ error: '资料问答需要先选择知识库' })
+      return
+    }
+
     let sessionId = state.activeSessionId
     if (state.view === 'home' || !sessionId) {
       const title = value.length > 24 ? `${value.slice(0, 24)}…` : value
@@ -240,13 +299,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       const session = { ...created, mode: state.preferredMode }
       sessionId = session.id
       set((current) => ({ sessions: [session, ...current.sessions], activeSessionId: session.id, view: 'chat' }))
+      try {
+        await bridge.sessions.setContext(session.id, { mode: session.mode })
+      } catch (error) {
+        set({ error: error instanceof Error ? error.message : '会话模式保存失败' })
+      }
       state = get()
     }
     const session = state.sessions.find((item) => item.id === sessionId)
     if (!session || state.activeRequests[sessionId]) return
 
     const requestId = uid()
-    const skillId = options.skillId ?? state.selectedSkillId
     const userMessage: ChatMessage = {
       id: uid(),
       sessionId,
@@ -299,11 +362,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   regenerate: async (message) => {
     const sessionId = message.sessionId
     if (get().activeRequests[sessionId]) return
+    const session = get().sessions.find((item) => item.id === sessionId)
+    const targetIndex = session?.messages.findIndex((item) => item.id === message.id) ?? -1
+    if (!session || message.role !== 'assistant' || targetIndex < 0) return
     const requestId = uid()
     set((state) => ({
       sessions: replaceSession(state.sessions, sessionId, (session) => ({
         ...session,
-        messages: session.messages.filter((item) => item.id !== message.id)
+        messages: session.messages.slice(0, targetIndex)
       })),
       activeRequests: { ...state.activeRequests, [sessionId]: requestId }
     }))
@@ -314,10 +380,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  retryLast: async () => {
+  retryLast: async (message) => {
     const session = get().sessions.find((item) => item.id === get().activeSessionId)
-    const userMessage = [...(session?.messages ?? [])].reverse().find((message) => message.role === 'user')
-    if (userMessage) await get().sendMessage(userMessage.content, { skillId: userMessage.skillId as SkillDefinition['id'] | undefined })
+    const target = message?.role === 'assistant' && message.status === 'error'
+      ? message
+      : [...(session?.messages ?? [])].reverse().find((item) => item.role === 'assistant' && item.status === 'error')
+    if (target) await get().regenerate(target)
   },
 
   handleChatEvent: (event) => {
@@ -408,7 +476,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   handleImportProgress: (event) => set((state) => ({
     importStates: {
       ...state.importStates,
-      [event.sourceId]: { progress: event.progress, stage: event.stage, message: event.message }
+      [event.sourceId]: {
+        ...state.importStates[event.sourceId],
+        knowledgeBaseId: event.knowledgeBaseId,
+        sourceId: event.sourceId,
+        progress: event.progress,
+        stage: event.stage,
+        message: event.message,
+        updatedAt: Date.now()
+      }
     }
   })),
 
@@ -442,8 +518,26 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   importFiles: async (id) => {
     try {
-      const updated = await bridge.knowledge.importFiles(id)
-      set((state) => ({ knowledgeBases: state.knowledgeBases.map((item) => item.id === id ? updated : item) }))
+      const result = await bridge.knowledge.importFiles(id)
+      const failedImports = Object.fromEntries(result.failures.map((failure) => {
+        const sourceId = failure.sourceId ?? `batch-failure-${uid()}`
+        return [sourceId, {
+          knowledgeBaseId: id,
+          sourceId,
+          sourceName: failure.sourceName,
+          progress: 100,
+          stage: 'error' as const,
+          message: failure.message,
+          updatedAt: Date.now()
+        }]
+      }))
+      set((state) => ({
+        knowledgeBases: state.knowledgeBases.map((item) => item.id === id ? result.knowledgeBase : item),
+        importStates: { ...state.importStates, ...failedImports },
+        error: result.failures.length > 0
+          ? `${result.failures.length} 个文件导入失败，已保留成功导入的资料`
+          : state.error
+      }))
     } catch (error) {
       set({ error: error instanceof Error ? error.message : '文件导入失败' })
     }
@@ -461,9 +555,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   saveSettings: async (settings, keys = {}) => {
     try {
       let saved = await bridge.settings.save({
-        ...settings,
         chat: { baseUrl: settings.chat.baseUrl, model: settings.chat.model },
-        embedding: { baseUrl: settings.embedding.baseUrl, model: settings.embedding.model }
+        embedding: { baseUrl: settings.embedding.baseUrl, model: settings.embedding.model },
+        temperature: settings.temperature,
+        theme: settings.theme
       })
       if (keys.chat !== undefined) saved = await bridge.settings.saveApiKey('chat', keys.chat)
       if (keys.embedding !== undefined) saved = await bridge.settings.saveApiKey('embedding', keys.embedding)
@@ -478,9 +573,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   testConnection: (provider) => bridge.settings.testConnection(provider),
 
   createArtifact: async (input) => {
-    const artifact = await bridge.artifacts.create(input)
-    set((state) => ({ artifacts: [artifact, ...state.artifacts] }))
-    return artifact
+    try {
+      const artifact = await bridge.artifacts.create(input)
+      set((state) => ({ artifacts: [artifact, ...state.artifacts], error: undefined }))
+      return artifact
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '成果保存失败' })
+      throw error
+    }
   },
 
   updateArtifact: async (id, patch) => {
@@ -507,6 +607,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       await bridge.artifacts.export(id)
     } catch (error) {
       set({ error: error instanceof Error ? error.message : '成果导出失败' })
+    }
+  },
+
+  reconnectTools: async () => {
+    try {
+      const tools = await bridge.tools.reconnect()
+      set({ tools })
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '工具重新连接失败' })
     }
   },
 

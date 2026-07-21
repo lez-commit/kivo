@@ -5,11 +5,11 @@
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --bg: #fbfcff;
+  --bg: #fbfbfd;
   --surface: rgba(255, 255, 255, 0.96);
   --surface-soft: #f7f9fd;
   --surface-hover: #f2f6ff;
-  --sidebar: #f8faff;
+  --sidebar: #f8f9fc;
   --text: #0d1830;
   --text-secondary: #5f6d87;
   --text-muted: #929db1;
@@ -24,7 +24,7 @@
   --shadow-sm: 0 3px 10px rgba(15, 35, 70, 0.05);
   --shadow-md: 0 12px 30px rgba(18, 44, 92, 0.08);
   --focus: 0 0 0 3px rgba(36, 99, 243, 0.2);
-  --sidebar-width: clamp(286px, 19.86vw, 332px);
+  --sidebar-width: clamp(286px, 19.92vw, 333px);
 }
 
 :root[data-theme='dark'] {

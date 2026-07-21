@@ -3,6 +3,7 @@ export const IPC = {
   APP_CHOOSE_DIRECTORY: 'app:choose-directory',
   SESSION_CREATE: 'session:create',
   SESSION_RENAME: 'session:rename',
+  SESSION_SET_CONTEXT: 'session:set-context',
   SESSION_DELETE: 'session:delete',
   CHAT_SEND: 'chat:send',
   CHAT_STOP: 'chat:stop',
@@ -23,6 +24,7 @@ export const IPC = {
   ARTIFACT_DELETE: 'artifact:delete',
   ARTIFACT_EXPORT: 'artifact:export',
   TOOLS_GET_STATE: 'tools:get-state',
+  TOOLS_RECONNECT: 'tools:reconnect',
   TOOLS_SET_ENABLED: 'tools:set-enabled',
   TOOLS_CONFIRM: 'tools:confirm',
   EXTERNAL_OPEN: 'external:open'

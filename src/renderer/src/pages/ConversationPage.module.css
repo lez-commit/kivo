@@ -49,14 +49,14 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scroll-behavior: smooth;
+  overscroll-behavior: contain;
 }
 
 .messages {
   width: min(calc(100% - 48px), 900px);
   min-height: 100%;
   margin: 0 auto;
-  padding: 35px 0 205px;
+  padding: 35px 0 30px;
 }
 
 .userMessage,
@@ -172,6 +172,12 @@
   height: 15px;
 }
 
+.messageActionError {
+  margin: 5px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
 .citations {
   margin-top: 15px;
   border: 1px solid var(--border);
@@ -277,27 +283,15 @@
 .thinking i:nth-of-type(3) { animation-delay: 300ms; }
 
 .composerDock {
-  position: absolute;
+  position: relative;
   z-index: 15;
-  right: 0;
-  bottom: 0;
-  left: 0;
   display: flex;
   align-items: center;
   flex-direction: column;
+  flex: 0 0 auto;
+  width: 100%;
   padding: 12px 24px 10px;
   background: var(--bg);
-}
-
-.composerDock::before {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  left: 0;
-  height: 36px;
-  background: var(--bg);
-  content: '';
-  pointer-events: none;
 }
 
 .composerDock > p {
@@ -321,6 +315,6 @@
 
   .messages {
     padding-top: 24px;
-    padding-bottom: 180px;
+    padding-bottom: 24px;
   }
 }

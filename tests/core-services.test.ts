@@ -100,6 +100,50 @@ describe('SettingsService', () => {
     expect(storage.values.has('secrets.chat')).toBe(false)
   })
 
+  it('only changes the authorized root through the main-process-only setter', () => {
+    const storage = new MemorySettingsStorage()
+    const service = new SettingsService({ storage, safeStorage: fakeSafeStorage })
+
+    service.setAuthorizedRoot('/tmp/kivo-authorized')
+    service.saveSettings({
+      chat: { baseUrl: 'https://api.example.com/v1', model: 'chat-model' },
+      embedding: { baseUrl: 'https://embed.example.com/v1', model: 'embed-model' },
+      temperature: 0.2,
+      theme: 'light'
+    })
+
+    expect(service.getPublicSettings().authorizedRoot).toBe('/tmp/kivo-authorized')
+    expect(() => service.saveSettings({
+      chat: { baseUrl: '', model: '' },
+      embedding: { baseUrl: '', model: '' },
+      temperature: 0.2,
+      theme: 'light',
+      authorizedRoot: '/tmp/renderer-injected'
+    })).toThrow()
+  })
+
+  it('persists tool enablement independently across service reconstruction', () => {
+    const storage = new MemorySettingsStorage()
+    const first = new SettingsService({ storage, safeStorage: fakeSafeStorage })
+
+    first.setToolEnabled({ name: 'read_text_file', enabled: false })
+    first.setToolEnabled({ name: 'save_note', enabled: false })
+    first.saveSettings({
+      chat: { baseUrl: 'https://api.example.com/v1', model: 'chat-model' },
+      embedding: { baseUrl: 'https://embed.example.com/v1', model: 'embed-model' },
+      temperature: 0.2,
+      theme: 'dark'
+    })
+
+    const restored = new SettingsService({ storage, safeStorage: fakeSafeStorage })
+    expect(restored.getToolEnabledPreferences()).toEqual({
+      read_text_file: false,
+      save_note: false
+    })
+    expect(restored.getPublicSettings()).not.toHaveProperty('toolPreferences')
+    expect(() => restored.setToolEnabled({ name: 'run_shell', enabled: true })).toThrow()
+  })
+
   it('tests chat and embedding configurations independently', async () => {
     const service = new SettingsService({
       storage: new MemorySettingsStorage(),
@@ -120,6 +164,7 @@ describe('session and artifact persistence', () => {
     const filePath = join(directory, 'sessions.json')
     const first = new SessionService(filePath)
     const session = await first.create({ title: '初始会话', mode: 'knowledge' })
+    const knowledgeBaseId = crypto.randomUUID()
     await first.appendMessage(session.id, {
       id: crypto.randomUUID(),
       sessionId: session.id,
@@ -128,9 +173,14 @@ describe('session and artifact persistence', () => {
       status: 'complete',
       createdAt: Date.now()
     })
+    await first.setContext(session.id, { mode: 'tools', knowledgeBaseId })
 
     const restored = new SessionService(filePath)
-    expect((await restored.require(session.id)).messages).toHaveLength(1)
+    expect(await restored.require(session.id)).toMatchObject({
+      mode: 'tools',
+      knowledgeBaseId,
+      messages: [{ content: '问题' }]
+    })
     expect((await restored.rename({ id: session.id, title: '重命名会话' })).title).toBe('重命名会话')
     expect(await restored.delete(session.id)).toBe(true)
     expect(await restored.list()).toEqual([])
@@ -140,7 +190,7 @@ describe('session and artifact persistence', () => {
     const directory = await createTemporaryDirectory()
     const filePath = join(directory, 'artifacts.json')
     const service = new ArtifactService(filePath)
-    const artifact = await service.create({ title: '学习笔记', content: '# 初稿', skillId: 'study-notes' })
+    const artifact = await service.create({ title: '普通成果', content: '# 初稿' })
     await service.update({ id: artifact.id, title: '最终笔记', content: '# 定稿' })
 
     const restored = new ArtifactService(filePath)
@@ -208,6 +258,59 @@ describe('ChatService', () => {
     expect(service.getActiveRequests()).toEqual([])
   })
 
+  it('waits for active streams to persist as stopped during shutdown', async () => {
+    const directory = await createTemporaryDirectory()
+    const filePath = join(directory, 'sessions.json')
+    const sessions = new SessionService(filePath)
+    const session = await sessions.create()
+    let releaseFirstToken: (() => void) | undefined
+    const firstToken = new Promise<void>((resolve) => {
+      releaseFirstToken = resolve
+    })
+    const provider: ChatProvider = {
+      kind: 'mock',
+      async *stream({ signal }) {
+        yield '部分回答'
+        await new Promise<void>((_resolve, reject) => {
+          const onAbort = (): void => {
+            const error = new Error('生成已停止')
+            error.name = 'AbortError'
+            reject(error)
+          }
+          if (signal.aborted) onAbort()
+          else signal.addEventListener('abort', onAbort, { once: true })
+        })
+      },
+      async testConnection() {
+        return { ok: true, latencyMs: 0, message: 'ok' }
+      }
+    }
+    const service = new ChatService({ sessions, provider })
+    const requestId = crypto.randomUUID()
+    const sending = service.send(
+      { requestId, sessionId: session.id, content: '退出测试', mode: 'chat' },
+      (event) => {
+        if (event.type === 'token') releaseFirstToken?.()
+      }
+    )
+
+    await firstToken
+    await service.shutdown()
+    const answer = await sending
+
+    expect(answer).toMatchObject({ content: '部分回答', status: 'stopped' })
+    expect(service.getActiveRequests()).toEqual([])
+    const restored = new SessionService(filePath)
+    const persisted = await restored.require(session.id)
+    expect(persisted.messages.at(-1)).toMatchObject({
+      role: 'assistant',
+      content: '部分回答',
+      status: 'stopped',
+      requestId
+    })
+    expect(persisted.messages.some((message) => message.status === 'streaming')).toBe(false)
+  })
+
   it('retries an errored response without duplicating its user message', async () => {
     const directory = await createTemporaryDirectory()
     const sessions = new SessionService(join(directory, 'sessions.json'))
@@ -237,9 +340,69 @@ describe('ChatService', () => {
 
     const retried = await service.retry({ sessionId: session.id, requestId: crypto.randomUUID() })
     expect(retried.content).toBe('重试成功')
-    expect((await sessions.require(session.id)).messages.map((message) => message.role)).toEqual([
+    const messages = (await sessions.require(session.id)).messages
+    expect(messages.map((message) => message.role)).toEqual([
       'user',
       'assistant'
+    ])
+    expect(messages.map((message) => message.content)).toEqual(['请回答', '重试成功'])
+    expect(messages.some((message) => message.status === 'error')).toBe(false)
+  })
+
+  it('regenerates an earlier answer with persisted context and truncates every following turn', async () => {
+    const directory = await createTemporaryDirectory()
+    const filePath = join(directory, 'sessions.json')
+    const firstSessions = new SessionService(filePath)
+    const session = await firstSessions.create()
+    const firstChat = new ChatService({
+      sessions: firstSessions,
+      provider: new MockProvider({ response: '旧回答', delayMs: 0 })
+    })
+
+    await firstChat.send({
+      requestId: crypto.randomUUID(),
+      sessionId: session.id,
+      content: '第一问',
+      mode: 'chat'
+    })
+    await firstChat.send({
+      requestId: crypto.randomUUID(),
+      sessionId: session.id,
+      content: '第二问',
+      mode: 'chat'
+    })
+
+    const before = await firstSessions.require(session.id)
+    const firstAnswer = before.messages.find((message) => message.role === 'assistant')
+    expect(firstAnswer).toBeDefined()
+    const knowledgeBaseId = crypto.randomUUID()
+    await firstSessions.setContext(session.id, { mode: 'knowledge', knowledgeBaseId })
+
+    const restoredSessions = new SessionService(filePath)
+    let retrievalInput: { knowledgeBaseId: string; query: string; topK: number } | undefined
+    const restoredChat = new ChatService({
+      sessions: restoredSessions,
+      provider: new MockProvider({ response: '基于资料重答', delayMs: 0 }),
+      knowledge: {
+        retrieve: async (input) => {
+          retrievalInput = input
+          return { context: '资料上下文', citations: [] }
+        }
+      }
+    })
+
+    await restoredChat.regenerate({
+      sessionId: session.id,
+      messageId: firstAnswer!.id,
+      requestId: crypto.randomUUID()
+    })
+
+    const regenerated = await restoredSessions.require(session.id)
+    expect(regenerated).toMatchObject({ mode: 'knowledge', knowledgeBaseId })
+    expect(retrievalInput).toMatchObject({ knowledgeBaseId, query: '第一问', topK: 4 })
+    expect(regenerated.messages.map((message) => [message.role, message.content])).toEqual([
+      ['user', '第一问'],
+      ['assistant', '基于资料重答']
     ])
   })
 
@@ -261,7 +424,18 @@ describe('ChatService', () => {
       kind: 'mock',
       async *stream(input) {
         captured = input.messages
-        yield '已根据资料生成学习笔记。'
+        yield [
+          '## 学习目标',
+          '理解原子写入。',
+          '## 核心概念',
+          '临时文件与替换。',
+          '## 原理与例子',
+          '先写临时文件，再原子替换目标文件。',
+          '## 知识卡片',
+          '原子替换可以避免半写入状态。',
+          '## 自测问题',
+          '为什么不能直接覆盖目标文件？'
+        ].join('\n\n')
       },
       async testConnection() {
         return { ok: true, latencyMs: 0, message: 'ok' }

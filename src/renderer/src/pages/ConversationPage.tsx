@@ -9,7 +9,7 @@ import {
   RotateCcw,
   Sparkles
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChatMessage, Citation } from '@shared/types'
 import { bridge } from '../lib/bridge'
 import { Composer } from '../components/Composer'
@@ -45,6 +45,7 @@ function CitationList({ citations }: { citations: Citation[] }): React.JSX.Eleme
 function MessageActions({ message }: { message: ChatMessage }): React.JSX.Element {
   const [copied, setCopied] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState<string>()
   const regenerate = useAppStore((state) => state.regenerate)
   const createArtifact = useAppStore((state) => state.createArtifact)
   const session = useAppStore((state) => state.sessions.find((item) => item.id === message.sessionId))
@@ -56,47 +57,76 @@ function MessageActions({ message }: { message: ChatMessage }): React.JSX.Elemen
   }
 
   const save = async (): Promise<void> => {
-    await createArtifact({
-      title: session?.title ?? '对话成果',
-      content: message.content,
-      skillId: message.skillId,
-      sourceSessionId: message.sessionId
-    })
-    setSaved(true)
+    setSaveError(undefined)
+    try {
+      await createArtifact({
+        title: session?.title ?? '对话成果',
+        content: message.content,
+        skillId: message.skillId,
+        sourceSessionId: message.sessionId
+      })
+      setSaved(true)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : '成果保存失败')
+    }
   }
 
   return (
-    <div className={styles.messageActions}>
-      <button type="button" onClick={() => void copy()} aria-label="复制回答" title="复制回答">
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      </button>
-      <button type="button" onClick={() => void regenerate(message)} aria-label="重新生成" title="重新生成">
-        <RefreshCw aria-hidden="true" />
-      </button>
-      <button type="button" onClick={() => void save()} aria-label="保存到成果库" title="保存到成果库">
-        {saved ? <Check aria-hidden="true" /> : <Archive aria-hidden="true" />}
-      </button>
-    </div>
+    <>
+      <div className={styles.messageActions}>
+        <button type="button" onClick={() => void copy()} aria-label="复制回答" title="复制回答">
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        </button>
+        <button type="button" onClick={() => void regenerate(message)} aria-label="重新生成" title="重新生成">
+          <RefreshCw aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => void save()} aria-label="保存到成果库" title="保存到成果库">
+          {saved ? <Check aria-hidden="true" /> : <Archive aria-hidden="true" />}
+        </button>
+      </div>
+      {saveError && <p className={styles.messageActionError} role="alert">{saveError}</p>}
+    </>
   )
 }
 
 export function ConversationPage(): React.JSX.Element | null {
   const [draft, setDraft] = useState('')
-  const endRef = useRef<HTMLDivElement>(null)
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const previousSessionIdRef = useRef<string | undefined>(undefined)
+  const wasStreamingRef = useRef(false)
   const session = useAppStore((state) => state.sessions.find((item) => item.id === state.activeSessionId))
   const selectedSkill = useAppStore((state) => state.skills.find((skill) => skill.id === state.selectedSkillId))
-  const toolCalls = useAppStore((state) => state.toolCalls.filter((tool) => tool.sessionId === state.activeSessionId))
+  const allToolCalls = useAppStore((state) => state.toolCalls)
+  const activeSessionId = useAppStore((state) => state.activeSessionId)
   const activeRequests = useAppStore((state) => state.activeRequests)
   const sendMessage = useAppStore((state) => state.sendMessage)
   const retryLast = useAppStore((state) => state.retryLast)
   const toggleSidebar = useAppStore((state) => state.toggleSidebar)
   const sidebarCollapsed = useAppStore((state) => state.sidebarCollapsed)
+  const toolCalls = useMemo(
+    () => allToolCalls.filter((tool) => tool.sessionId === activeSessionId),
+    [allToolCalls, activeSessionId]
+  )
 
   const isStreaming = Boolean(session && activeRequests[session.id])
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [session?.messages, toolCalls])
+  useLayoutEffect(() => {
+    if (!session) return
+
+    const sessionChanged = previousSessionIdRef.current !== session.id
+    const finishedStreaming = !sessionChanged && wasStreamingRef.current && !isStreaming
+    const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const scrollArea = scrollAreaRef.current
+    if (scrollArea) {
+      if (finishedStreaming && !reduceMotion) {
+        scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: 'smooth' })
+      } else {
+        scrollArea.scrollTop = scrollArea.scrollHeight
+      }
+    }
+    previousSessionIdRef.current = session.id
+    wasStreamingRef.current = isStreaming
+  }, [isStreaming, session, toolCalls])
 
   if (!session) return null
 
@@ -117,7 +147,7 @@ export function ConversationPage(): React.JSX.Element | null {
         </div>
       </header>
 
-      <div className={styles.scrollArea}>
+      <div ref={scrollAreaRef} className={styles.scrollArea} data-testid="conversation-scroll-area">
         <div className={styles.messages}>
           {session.messages.map((message) => {
             const relatedTools = toolCalls.filter((tool) => tool.requestId === message.requestId)
@@ -130,7 +160,7 @@ export function ConversationPage(): React.JSX.Element | null {
                     {message.status === 'streaming' && <span className={styles.cursor} aria-label="正在生成" />}
                     {message.status === 'stopped' && <small className={styles.stopped}>已停止生成</small>}
                     {message.status === 'error' && (
-                      <button type="button" className={styles.retry} onClick={() => void retryLast()}>
+                      <button type="button" className={styles.retry} onClick={() => void retryLast(message)}>
                         <RotateCcw aria-hidden="true" />重试
                       </button>
                     )}
@@ -145,7 +175,6 @@ export function ConversationPage(): React.JSX.Element | null {
           {isStreaming && !session.messages.some((message) => message.status === 'streaming') && (
             <div className={styles.thinking}><Sparkles aria-hidden="true" /><span>Kivo 正在思考</span><i /><i /><i /></div>
           )}
-          <div ref={endRef} />
         </div>
       </div>
 

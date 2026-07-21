@@ -40,7 +40,11 @@ export class MainRuntime {
       embeddingProvider: createEmbeddingProvider(embedding),
       onProgress: (event) => this.broadcastImportProgress(event)
     })
-    this.mcp = new McpClientService(current.authorizedRoot || this.fallbackRoot, this.notesRoot)
+    this.mcp = new McpClientService(
+      current.authorizedRoot || this.fallbackRoot,
+      this.notesRoot,
+      this.settings.getToolEnabledPreferences()
+    )
 
     const toolRuntime: ToolRuntimeDependency = {
       listTools: () => this.mcp.getState().tools,
@@ -74,7 +78,11 @@ export class MainRuntime {
   async setAuthorizedRoot(root?: string): Promise<void> {
     this.knowledge.setAuthorizedRoot(root)
     await this.mcp.disconnect()
-    this.mcp = new McpClientService(root || this.fallbackRoot, this.notesRoot)
+    this.mcp = new McpClientService(
+      root || this.fallbackRoot,
+      this.notesRoot,
+      this.settings.getToolEnabledPreferences()
+    )
     await this.mcp.connect()
   }
 
@@ -82,8 +90,13 @@ export class MainRuntime {
     return this.mcp.getState()
   }
 
-  setToolEnabled(name: string, enabled: boolean) {
+  setToolEnabled(name: ToolDefinition['name'], enabled: boolean) {
+    this.settings.setToolEnabled({ name, enabled })
     return this.mcp.setEnabled(name, enabled)
+  }
+
+  reconnectTools() {
+    return this.mcp.reconnect()
   }
 
   confirmTool(requestId: string, toolCallId: string, allowed: boolean): void {
@@ -91,11 +104,11 @@ export class MainRuntime {
   }
 
   async dispose(): Promise<void> {
-    for (const active of this.chat.getActiveRequests()) {
-      this.chat.stop({ requestId: active.requestId, sessionId: active.sessionId })
-      this.approvals.cancelRequest(active.requestId)
-    }
+    const activeRequests = this.chat.getActiveRequests()
+    const chatShutdown = this.chat.shutdown()
+    for (const active of activeRequests) this.approvals.cancelRequest(active.requestId)
     this.approvals.dispose()
+    await chatShutdown
     await this.mcp.disconnect()
   }
 
@@ -110,8 +123,4 @@ export class MainRuntime {
       if (!window.isDestroyed()) window.webContents.send('knowledge:progress', event)
     }
   }
-}
-
-export function isKnownToolName(value: string): value is ToolDefinition['name'] {
-  return ['list_workspace_files', 'read_text_file', 'save_note', 'get_system_info'].includes(value)
 }

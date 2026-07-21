@@ -1,10 +1,20 @@
-import { BookOpen, FileText, Globe2, Link, MoreHorizontal, Plus, Upload, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertCircle, BookOpen, CheckCircle2, FileText, Globe2, Link, LoaderCircle, MoreHorizontal, Plus, Upload, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import clsx from '../lib/clsx'
 import { PageHeader } from '../components/PageHeader'
 import { useAppStore } from '../store/appStore'
 import common from './FeaturePages.module.css'
 import styles from './KnowledgePage.module.css'
+
+const importStageLabels = {
+  reading: '读取中',
+  parsing: '解析中',
+  splitting: '切分中',
+  embedding: '向量化中',
+  saving: '保存索引',
+  complete: '导入完成',
+  error: '导入失败'
+} as const
 
 export function KnowledgePage(): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string>()
@@ -13,6 +23,7 @@ export function KnowledgePage(): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [urlError, setUrlError] = useState('')
   const knowledgeBases = useAppStore((state) => state.knowledgeBases)
+  const importStates = useAppStore((state) => state.importStates)
   const createKnowledgeBase = useAppStore((state) => state.createKnowledgeBase)
   const renameKnowledgeBase = useAppStore((state) => state.renameKnowledgeBase)
   const deleteKnowledgeBase = useAppStore((state) => state.deleteKnowledgeBase)
@@ -25,6 +36,13 @@ export function KnowledgePage(): React.JSX.Element {
   }, [knowledgeBases, selectedId])
 
   const selected = knowledgeBases.find((base) => base.id === selectedId)
+  const visibleImports = useMemo(
+    () => Object.values(importStates)
+      .filter((item) => item.knowledgeBaseId === selectedId)
+      .sort((left, right) => right.updatedAt - left.updatedAt)
+      .slice(0, 8),
+    [importStates, selectedId]
+  )
 
   const create = async (): Promise<void> => {
     const value = name.trim()
@@ -131,6 +149,44 @@ export function KnowledgePage(): React.JSX.Element {
                 </div>
               </div>
               {urlError && <p className={styles.urlError}>{urlError}</p>}
+
+              {visibleImports.length > 0 && (
+                <section className={styles.importProgress} aria-labelledby="import-progress-heading" aria-live="polite">
+                  <h3 id="import-progress-heading">导入进度</h3>
+                  <div className={styles.progressList}>
+                    {visibleImports.map((item) => {
+                      const sourceName = item.sourceName
+                        ?? selected.sources.find((source) => source.id === item.sourceId)?.name
+                        ?? '正在导入资料'
+                      const failed = item.stage === 'error'
+                      const complete = item.stage === 'complete'
+                      const StatusIcon = failed ? AlertCircle : complete ? CheckCircle2 : LoaderCircle
+                      return (
+                        <article
+                          key={item.sourceId}
+                          className={clsx(styles.progressItem, failed && styles.progressError)}
+                          role={failed ? 'alert' : 'status'}
+                        >
+                          <StatusIcon aria-hidden="true" />
+                          <div className={styles.progressBody}>
+                            <div className={styles.progressTitle}>
+                              <strong>{sourceName}</strong>
+                              <span>{importStageLabels[item.stage]} · {item.progress}%</span>
+                            </div>
+                            <progress
+                              max="100"
+                              value={item.progress}
+                              aria-label={`${sourceName}导入进度`}
+                              aria-valuetext={`${importStageLabels[item.stage]}，${item.progress}%`}
+                            />
+                            <p>{item.message}</p>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
 
               <div className={styles.sourceTable} role="table" aria-label="已导入资料">
                 <div className={styles.tableHead} role="row">

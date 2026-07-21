@@ -6,9 +6,12 @@ import type {
   ChatStreamEvent,
   ImportProgressEvent,
   KnowledgeBase,
+  KnowledgeImportFilesResult,
   PublicSettings,
+  SessionContextPatch,
   TestConnectionResult,
-  ToolConnectionState
+  ToolConnectionState,
+  ToolDefinition
 } from '../shared/types'
 
 export interface DeskMindAPI {
@@ -20,6 +23,7 @@ export interface DeskMindAPI {
   sessions: {
     create(title?: string): Promise<ChatSession>
     rename(id: string, title: string): Promise<ChatSession>
+    setContext(id: string, patch: SessionContextPatch): Promise<ChatSession>
     remove(id: string): Promise<void>
   }
   chat: {
@@ -30,7 +34,7 @@ export interface DeskMindAPI {
   }
   settings: {
     get(): Promise<PublicSettings>
-    save(settings: Omit<PublicSettings, 'chat' | 'embedding'> & {
+    save(settings: Omit<PublicSettings, 'chat' | 'embedding' | 'authorizedRoot'> & {
       chat: Omit<PublicSettings['chat'], 'hasApiKey'>
       embedding: Omit<PublicSettings['embedding'], 'hasApiKey'>
     }): Promise<PublicSettings>
@@ -41,7 +45,7 @@ export interface DeskMindAPI {
     create(name: string): Promise<KnowledgeBase>
     rename(id: string, name: string): Promise<KnowledgeBase>
     remove(id: string): Promise<void>
-    importFiles(knowledgeBaseId: string): Promise<KnowledgeBase>
+    importFiles(knowledgeBaseId: string): Promise<KnowledgeImportFilesResult>
     importUrl(knowledgeBaseId: string, url: string): Promise<KnowledgeBase>
     onProgress(callback: (event: ImportProgressEvent) => void): () => void
   }
@@ -53,7 +57,8 @@ export interface DeskMindAPI {
   }
   tools: {
     getState(): Promise<ToolConnectionState>
-    setEnabled(name: string, enabled: boolean): Promise<ToolConnectionState>
+    reconnect(): Promise<ToolConnectionState>
+    setEnabled(name: ToolDefinition['name'], enabled: boolean): Promise<ToolConnectionState>
     confirm(requestId: string, toolCallId: string, allowed: boolean): Promise<void>
   }
 }

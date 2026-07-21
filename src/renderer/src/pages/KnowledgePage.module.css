@@ -189,6 +189,102 @@
   font-size: 12px;
 }
 
+.importProgress {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+
+.importProgress h3 {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.progressList {
+  display: grid;
+  gap: 8px;
+}
+
+.progressItem {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.progressItem > svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--primary);
+}
+
+.progressError {
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
+}
+
+.progressError > svg,
+.progressError .progressTitle span,
+.progressError .progressBody p {
+  color: var(--danger);
+}
+
+.progressBody {
+  min-width: 0;
+}
+
+.progressTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.progressTitle strong {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.progressTitle span {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.progressBody progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 7px 0 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  color: var(--primary);
+  background: var(--border);
+  accent-color: var(--primary);
+}
+
+.progressError progress {
+  color: var(--danger);
+  accent-color: var(--danger);
+}
+
+.progressBody p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .sourceTable {
   margin-top: 24px;
   overflow: hidden;

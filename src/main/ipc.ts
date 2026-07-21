@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { dialog, ipcMain, shell } from 'electron'
 import { z, type ZodType } from 'zod'
@@ -17,6 +17,7 @@ import {
   knowledgeImportUrlSchema,
   knowledgeRenameSchema,
   secretSaveSchema,
+  sessionContextUpdateSchema,
   sessionCreateSchema,
   sessionDeleteSchema,
   sessionRenameSchema,
@@ -25,7 +26,7 @@ import {
   toolSetEnabledSchema
 } from '../shared/schemas'
 import { BUILTIN_SKILLS } from '../shared/skills'
-import { MainRuntime, isKnownToolName } from './runtime'
+import { MainRuntime } from './runtime'
 
 const providerTestSchema = z.object({ provider: z.enum(['chat', 'embedding']) })
 const regenerateSchema = z.object({
@@ -37,17 +38,6 @@ const regenerateSchema = z.object({
 function handle<T>(channel: string, schema: ZodType<T>, handler: (payload: T) => unknown | Promise<unknown>): void {
   ipcMain.removeHandler(channel)
   ipcMain.handle(channel, (_event, raw: unknown) => handler(schema.parse(raw)))
-}
-
-function editableSettings(runtime: MainRuntime, authorizedRoot?: string) {
-  const current = runtime.settings.getPublicSettings()
-  return {
-    chat: { baseUrl: current.chat.baseUrl, model: current.chat.model },
-    embedding: { baseUrl: current.embedding.baseUrl, model: current.embedding.model },
-    temperature: current.temperature,
-    theme: current.theme,
-    authorizedRoot
-  }
 }
 
 function markdownFileName(title: string): string {
@@ -69,10 +59,10 @@ export function registerIpc(runtime: MainRuntime): void {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], title: '选择 Kivo 可读取的授权目录' })
     const root = result.canceled ? undefined : result.filePaths[0]
     if (!root) return undefined
-    runtime.settings.saveSettings(editableSettings(runtime, root))
-    await runtime.refreshProviderConfiguration()
-    await runtime.setAuthorizedRoot(root)
-    return root
+    const canonicalRoot = await realpath(root)
+    runtime.settings.setAuthorizedRoot(canonicalRoot)
+    await runtime.setAuthorizedRoot(canonicalRoot)
+    return canonicalRoot
   })
 
   handle(IPC.EXTERNAL_OPEN, externalUrlSchema, async ({ url }) => {
@@ -81,6 +71,9 @@ export function registerIpc(runtime: MainRuntime): void {
 
   handle(IPC.SESSION_CREATE, sessionCreateSchema, (payload) => runtime.sessions.create(payload))
   handle(IPC.SESSION_RENAME, sessionRenameSchema, (payload) => runtime.sessions.rename(payload))
+  handle(IPC.SESSION_SET_CONTEXT, sessionContextUpdateSchema, ({ id, ...patch }) =>
+    runtime.sessions.setContext(id, patch)
+  )
   handle(IPC.SESSION_DELETE, sessionDeleteSchema, async (payload) => {
     runtime.chat.stopSession(payload.id)
     await runtime.sessions.delete(payload)
@@ -103,10 +96,8 @@ export function registerIpc(runtime: MainRuntime): void {
 
   handle(IPC.SETTINGS_GET, z.undefined(), () => runtime.settings.getPublicSettings())
   handle(IPC.SETTINGS_SAVE, settingsSaveSchema, async (payload) => {
-    const before = runtime.settings.getPublicSettings().authorizedRoot
     const saved = runtime.settings.saveSettings(payload)
     await runtime.refreshProviderConfiguration()
-    if (before !== saved.authorizedRoot) await runtime.setAuthorizedRoot(saved.authorizedRoot)
     return saved
   })
   handle(IPC.SETTINGS_SAVE_KEY, secretSaveSchema, async (payload) => {
@@ -128,9 +119,11 @@ export function registerIpc(runtime: MainRuntime): void {
     if (!root) {
       const directory = await dialog.showOpenDialog({ properties: ['openDirectory'], title: '先选择资料授权目录' })
       root = directory.canceled ? undefined : directory.filePaths[0]
-      if (!root) return runtime.knowledge.getKnowledgeBase(knowledgeBaseId)
-      runtime.settings.saveSettings(editableSettings(runtime, root))
-      await runtime.refreshProviderConfiguration()
+      if (!root) {
+        return { knowledgeBase: await runtime.knowledge.getKnowledgeBase(knowledgeBaseId), failures: [] }
+      }
+      root = await realpath(root)
+      runtime.settings.setAuthorizedRoot(root)
       await runtime.setAuthorizedRoot(root)
     }
     const result = await dialog.showOpenDialog({
@@ -139,12 +132,10 @@ export function registerIpc(runtime: MainRuntime): void {
       title: '导入 Markdown 或文本资料',
       filters: [{ name: '文本资料', extensions: ['md', 'txt'] }]
     })
-    if (!result.canceled) {
-      for (const filePath of result.filePaths.slice(0, 20)) {
-        await runtime.knowledge.importFile(knowledgeBaseId, filePath)
-      }
+    if (result.canceled) {
+      return { knowledgeBase: await runtime.knowledge.getKnowledgeBase(knowledgeBaseId), failures: [] }
     }
-    return runtime.knowledge.getKnowledgeBase(knowledgeBaseId)
+    return runtime.knowledge.importFiles(knowledgeBaseId, result.filePaths.slice(0, 20))
   })
 
   handle(IPC.ARTIFACT_CREATE, artifactCreateSchema, (payload) => runtime.artifacts.create(payload))
@@ -167,8 +158,8 @@ export function registerIpc(runtime: MainRuntime): void {
   })
 
   handle(IPC.TOOLS_GET_STATE, z.undefined(), () => runtime.getToolsState())
+  handle(IPC.TOOLS_RECONNECT, z.undefined(), () => runtime.reconnectTools())
   handle(IPC.TOOLS_SET_ENABLED, toolSetEnabledSchema, ({ name, enabled }) => {
-    if (!isKnownToolName(name)) throw new Error('未知工具')
     return runtime.setToolEnabled(name, enabled)
   })
   handle(IPC.TOOLS_CONFIRM, toolConfirmSchema, ({ requestId, toolCallId, allowed }) => {
