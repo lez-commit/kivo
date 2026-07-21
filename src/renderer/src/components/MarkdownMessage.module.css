@@ -1,0 +1,135 @@
+.markdown {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  margin: 1.2em 0 0.45em;
+  line-height: 1.35;
+}
+
+.markdown h1 {
+  font-size: 23px;
+}
+
+.markdown h2 {
+  font-size: 19px;
+}
+
+.markdown h3 {
+  font-size: 16px;
+}
+
+.markdown p {
+  margin: 0.7em 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 1.45em;
+}
+
+.markdown blockquote {
+  margin: 1em 0;
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid var(--primary);
+  color: var(--text-secondary);
+}
+
+.markdown table {
+  display: block;
+  max-width: 100%;
+  border-collapse: collapse;
+  overflow-x: auto;
+}
+
+.markdown th,
+.markdown td {
+  min-width: 110px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.markdown th {
+  background: var(--surface-soft);
+}
+
+.markdown a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inlineCode {
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: #d94057;
+  background: var(--surface-soft);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.codeBlock {
+  margin: 14px 0;
+  overflow: hidden;
+  border: 1px solid #2b3341;
+  border-radius: 9px;
+  color: #e8edf8;
+  background: #171c25;
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 12px;
+  color: #aeb9ca;
+  background: #202733;
+  font-size: 12px;
+}
+
+.codeHeader button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+}
+
+.codeHeader button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.codeHeader svg {
+  width: 14px;
+  height: 14px;
+}
+
+.codeBlock pre {
+  margin: 0;
+  padding: 15px;
+  overflow-x: auto;
+  line-height: 1.65;
+}
+
+.codeBlock pre code {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 13px;
+}

@@ -1,0 +1,189 @@
+.connection {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  max-width: 920px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.serverIcon,
+.toolIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.serverIcon {
+  width: 52px;
+  height: 52px;
+}
+
+.serverIcon svg {
+  width: 25px;
+  height: 25px;
+}
+
+.connection h2 {
+  margin: 0;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 16px;
+}
+
+.connection p {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.connected,
+.disconnected {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.connected {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.disconnected {
+  color: var(--text-muted);
+  background: var(--surface-soft);
+}
+
+.connected svg,
+.disconnected svg {
+  width: 16px;
+  height: 16px;
+}
+
+.connectionError {
+  max-width: 920px;
+  margin: 12px 0;
+  padding: 9px 11px;
+  border-radius: 7px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: 12px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 920px;
+  margin-top: 28px;
+}
+
+.sectionTitle h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.sectionTitle p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.toolList {
+  max-width: 920px;
+  margin-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.toolRow {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto 46px;
+  align-items: center;
+  gap: 13px;
+  min-height: 86px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolIcon {
+  width: 42px;
+  height: 42px;
+}
+
+.toolIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.toolInfo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 9px;
+}
+
+.toolInfo strong {
+  font-size: 14px;
+}
+
+.toolInfo code {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.toolInfo p {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.confirmBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  font-size: 11px;
+}
+
+.confirmBadge svg {
+  width: 14px;
+  height: 14px;
+}
+
+.switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--border-strong);
+  transition: background 160ms ease;
+}
+
+.switch[aria-checked='true'] {
+  background: var(--primary);
+}
+
+.switch span {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 160ms ease;
+}
+
+.switch[aria-checked='true'] span {
+  transform: translateX(18px);
+}

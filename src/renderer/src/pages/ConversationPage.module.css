@@ -1,0 +1,326 @@
+.page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  min-height: 70px;
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+}
+
+.heading {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  max-width: 58%;
+  transform: translateX(-50%);
+}
+
+.heading h1 {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.heading span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.scrollArea {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+.messages {
+  width: min(calc(100% - 48px), 900px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 35px 0 205px;
+}
+
+.userMessage,
+.assistantMessage {
+  display: flex;
+  width: 100%;
+  margin: 0 0 26px;
+}
+
+.userMessage {
+  justify-content: flex-end;
+}
+
+.userMessage .messageBody {
+  max-width: 76%;
+  padding: 11px 16px;
+  border-radius: 15px 15px 4px 15px;
+  background: var(--primary-soft);
+}
+
+.userMessage p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assistantMessage {
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.assistantAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--primary);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.assistantAvatar svg {
+  width: 18px;
+  height: 18px;
+}
+
+.messageBody {
+  min-width: 0;
+  max-width: calc(100% - 47px);
+}
+
+.cursor {
+  display: inline-block;
+  width: 2px;
+  height: 17px;
+  margin-left: 3px;
+  vertical-align: -3px;
+  background: var(--primary);
+  animation: blink 0.8s steps(2, start) infinite;
+}
+
+.stopped {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+.retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.retry svg {
+  width: 15px;
+  height: 15px;
+}
+
+.messageActions {
+  display: flex;
+  gap: 3px;
+  margin-top: 8px;
+}
+
+.messageActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.messageActions button:hover {
+  color: var(--primary);
+  background: var(--surface-hover);
+}
+
+.messageActions svg {
+  width: 15px;
+  height: 15px;
+}
+
+.citations {
+  margin-top: 15px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+
+.citations summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.citations summary svg {
+  width: 16px;
+  height: 16px;
+}
+
+.citationList {
+  padding: 0 10px 10px;
+}
+
+.citationList article {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.citationIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.citationList div {
+  min-width: 0;
+}
+
+.citationList strong {
+  display: block;
+  font-size: 13px;
+}
+
+.citationList button {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: var(--primary);
+  background: transparent;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.citationList p {
+  margin: 5px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.citationList small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.thinking > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+
+.thinking i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: bounce 1s infinite alternate;
+}
+
+.thinking i:nth-of-type(2) { animation-delay: 150ms; }
+.thinking i:nth-of-type(3) { animation-delay: 300ms; }
+
+.composerDock {
+  position: absolute;
+  z-index: 15;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 12px 24px 10px;
+  background: var(--bg);
+}
+
+.composerDock::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 36px;
+  background: var(--bg);
+  content: '';
+  pointer-events: none;
+}
+
+.composerDock > p {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+@keyframes bounce {
+  to { transform: translateY(-4px); }
+}
+
+@media (max-height: 760px) {
+  .header {
+    min-height: 58px;
+  }
+
+  .messages {
+    padding-top: 24px;
+    padding-bottom: 180px;
+  }
+}

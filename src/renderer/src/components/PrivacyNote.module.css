@@ -1,0 +1,27 @@
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.note svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+
+.note i {
+  font-style: normal;
+}
+
+@media (max-width: 800px) {
+  .note {
+    gap: 8px;
+    font-size: 13px;
+  }
+}

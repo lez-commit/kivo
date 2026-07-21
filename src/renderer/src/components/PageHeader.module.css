@@ -1,0 +1,40 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 92px;
+  padding: 19px 34px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.header > div:first-of-type {
+  min-width: 0;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.header p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+
+@media (max-height: 760px) {
+  .header {
+    min-height: 76px;
+    padding-top: 13px;
+    padding-bottom: 13px;
+  }
+}

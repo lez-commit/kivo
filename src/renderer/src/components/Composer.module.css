@@ -1,0 +1,311 @@
+.composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1070px);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  box-shadow: 0 13px 32px rgba(35, 83, 168, 0.11), 0 0 0 1px rgba(36, 99, 243, 0.05);
+}
+
+.welcome {
+  width: min(calc(100vw - 48px), 1152px);
+  min-height: 264px;
+  border-radius: 26px;
+}
+
+.workbench {
+  min-height: 196px;
+}
+
+.compact {
+  min-height: 128px;
+  border-radius: 18px;
+}
+
+.input {
+  position: relative;
+  z-index: 1;
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 112px;
+  resize: none;
+  padding: 29px 34px 8px;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  background: transparent;
+  font-size: 19px;
+  line-height: 1.6;
+}
+
+.welcome .input {
+  min-height: 154px;
+  padding: 34px 40px 10px;
+  font-size: 23px;
+}
+
+.compact .input {
+  min-height: 66px;
+  padding: 18px 23px 4px;
+  font-size: 16px;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.controls {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 84px;
+  padding: 8px 24px 18px 26px;
+}
+
+.welcome .controls {
+  padding: 8px 35px 29px 31px;
+}
+
+.compact .controls {
+  min-height: 58px;
+  padding: 5px 14px 12px 14px;
+}
+
+.leftControls,
+.rightControls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+
+.popoverWrap {
+  position: relative;
+}
+
+.knowledgeButton,
+.modeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 27px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 16px;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.knowledgeButton:hover,
+.modeButton:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.knowledgeButton svg {
+  width: 20px;
+  height: 20px;
+  color: #1d3566;
+}
+
+.modeButton {
+  min-width: 156px;
+  font-weight: 600;
+}
+
+.modeButton svg {
+  width: 19px;
+  height: 19px;
+}
+
+.compact .knowledgeButton,
+.compact .modeButton {
+  height: 44px;
+  font-size: 14px;
+}
+
+.compact .modeButton {
+  min-width: 130px;
+}
+
+.knowledgeMenu,
+.modeMenu {
+  position: absolute;
+  z-index: 80;
+  bottom: calc(100% + 10px);
+  min-width: 250px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.knowledgeMenu {
+  left: 0;
+}
+
+.modeMenu {
+  right: 0;
+  width: 290px;
+}
+
+.knowledgeMenu button,
+.modeMenu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+  background: transparent;
+}
+
+.knowledgeMenu button:hover,
+.modeMenu button:hover {
+  background: var(--surface-hover);
+}
+
+.knowledgeMenu button svg,
+.modeMenu button svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+
+.knowledgeMenu p {
+  margin: 8px 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.modeMenu span {
+  display: flex;
+  flex-direction: column;
+}
+
+.modeMenu strong {
+  font-size: 14px;
+}
+
+.modeMenu small {
+  margin-top: 1px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.skillBadge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 230px;
+  height: 42px;
+  padding: 0 7px 0 13px;
+  overflow: hidden;
+  border-radius: 21px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skillBadge button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+}
+
+.skillBadge button:hover {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.skillBadge svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dotPattern {
+  position: absolute;
+  z-index: 0;
+  top: 17px;
+  right: 17px;
+  width: 51px;
+  height: 51px;
+  opacity: 0.42;
+  background-image: radial-gradient(circle, #78a5ff 1.2px, transparent 1.3px);
+  background-size: 9px 9px;
+  pointer-events: none;
+}
+
+@media (max-width: 1300px), (max-height: 800px) {
+  .welcome {
+    min-height: 190px;
+  }
+
+  .workbench {
+    min-height: 154px;
+  }
+
+  .welcome .input,
+  .input {
+    min-height: 88px;
+    padding-top: 20px;
+    font-size: 17px;
+  }
+
+  .welcome .controls,
+  .controls {
+    min-height: 67px;
+    padding: 4px 18px 13px;
+  }
+
+  .controls :global(button[aria-label='导入资料']),
+  .controls :global(button[aria-label='发送']),
+  .controls :global(button[aria-label='停止生成']) {
+    width: 48px;
+    height: 48px;
+  }
+
+  .knowledgeButton,
+  .modeButton {
+    height: 48px;
+  }
+}
+
+@media (max-width: 900px) {
+  .knowledgeButton {
+    max-width: 190px;
+    overflow: hidden;
+  }
+
+  .knowledgeButton span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

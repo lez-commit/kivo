@@ -1,0 +1,545 @@
+import { create } from 'zustand'
+import type {
+  AppBootstrap,
+  AppView,
+  Artifact,
+  ChatMessage,
+  ChatSession,
+  ChatStreamEvent,
+  ImportProgressEvent,
+  KnowledgeBase,
+  PublicSettings,
+  RunMode,
+  SkillDefinition,
+  TestConnectionResult,
+  ToolCallEvent,
+  ToolConnectionState
+} from '@shared/types'
+import { bridge, saveMockBootstrap, uid } from '../lib/bridge'
+
+interface ImportState {
+  progress: number
+  message: string
+  stage: ImportProgressEvent['stage']
+}
+
+interface SendOptions {
+  skillId?: SkillDefinition['id']
+}
+
+interface AppState {
+  loading: boolean
+  error?: string
+  view: AppView
+  sidebarCollapsed: boolean
+  activeSessionId?: string
+  sessions: ChatSession[]
+  knowledgeBases: KnowledgeBase[]
+  artifacts: Artifact[]
+  skills: SkillDefinition[]
+  tools: ToolConnectionState
+  settings: PublicSettings
+  selectedSkillId?: SkillDefinition['id']
+  preferredMode: RunMode
+  activeRequests: Record<string, string>
+  toolCalls: ToolCallEvent[]
+  importStates: Record<string, ImportState>
+  initialize: () => Promise<void>
+  navigate: (view: AppView) => void
+  toggleSidebar: () => void
+  setTheme: (theme: PublicSettings['theme']) => Promise<void>
+  createSession: (title?: string) => Promise<ChatSession>
+  selectSession: (id: string) => void
+  renameSession: (id: string, title: string) => Promise<void>
+  deleteSession: (id: string) => Promise<void>
+  setRunMode: (mode: RunMode) => void
+  setKnowledgeBase: (id?: string) => void
+  selectSkill: (id?: SkillDefinition['id']) => Promise<void>
+  sendMessage: (content: string, options?: SendOptions) => Promise<void>
+  stopGeneration: () => Promise<void>
+  regenerate: (message: ChatMessage) => Promise<void>
+  retryLast: () => Promise<void>
+  handleChatEvent: (event: ChatStreamEvent) => void
+  handleImportProgress: (event: ImportProgressEvent) => void
+  createKnowledgeBase: (name: string) => Promise<void>
+  renameKnowledgeBase: (id: string, name: string) => Promise<void>
+  deleteKnowledgeBase: (id: string) => Promise<void>
+  importFiles: (id: string) => Promise<void>
+  importUrl: (id: string, url: string) => Promise<void>
+  saveSettings: (settings: PublicSettings, keys?: { chat?: string; embedding?: string }) => Promise<void>
+  testConnection: (provider: 'chat' | 'embedding') => Promise<TestConnectionResult>
+  createArtifact: (input: { title: string; content: string; skillId?: string; sourceSessionId?: string }) => Promise<Artifact>
+  updateArtifact: (id: string, patch: { title?: string; content?: string }) => Promise<void>
+  deleteArtifact: (id: string) => Promise<void>
+  exportArtifact: (id: string) => Promise<void>
+  setToolEnabled: (name: string, enabled: boolean) => Promise<void>
+  confirmTool: (tool: ToolCallEvent, allowed: boolean) => Promise<void>
+  clearError: () => void
+}
+
+const emptyTools: ToolConnectionState = {
+  connected: false,
+  serverName: 'kivo-local-tools',
+  serverVersion: '0.1.0',
+  tools: []
+}
+
+const emptySettings: PublicSettings = {
+  chat: { baseUrl: '', model: '', hasApiKey: false },
+  embedding: { baseUrl: '', model: '', hasApiKey: false },
+  temperature: 0.3,
+  theme: 'light'
+}
+
+const replaceSession = (sessions: ChatSession[], id: string, updater: (session: ChatSession) => ChatSession): ChatSession[] =>
+  sessions.map((session) => session.id === id ? updater(session) : session)
+
+const updateMessage = (
+  sessions: ChatSession[],
+  sessionId: string,
+  messageId: string,
+  updater: (message: ChatMessage) => ChatMessage
+): ChatSession[] => replaceSession(sessions, sessionId, (session) => ({
+  ...session,
+  updatedAt: Date.now(),
+  messages: session.messages.map((message) => message.id === messageId ? updater(message) : message)
+}))
+
+const applyTheme = (settings: PublicSettings): void => {
+  const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  const effective = settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme
+  document.documentElement.dataset.theme = effective
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  loading: true,
+  view: 'home',
+  sidebarCollapsed: false,
+  sessions: [],
+  knowledgeBases: [],
+  artifacts: [],
+  skills: [],
+  tools: emptyTools,
+  settings: emptySettings,
+  preferredMode: 'smart',
+  activeRequests: {},
+  toolCalls: [],
+  importStates: {},
+
+  initialize: async () => {
+    if (!get().loading && get().skills.length > 0) return
+    try {
+      const bootstrap = await bridge.app.bootstrap()
+      applyTheme(bootstrap.settings)
+      set({
+        ...bootstrap,
+        loading: false,
+        activeSessionId: undefined,
+        error: undefined
+      })
+    } catch (error) {
+      set({ loading: false, error: error instanceof Error ? error.message : '应用初始化失败' })
+    }
+  },
+
+  navigate: (view) => set({ view, selectedSkillId: view === 'home' ? undefined : get().selectedSkillId }),
+  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+
+  setTheme: async (theme) => {
+    const next = { ...get().settings, theme }
+    applyTheme(next)
+    set({ settings: next })
+    try {
+      const saved = await bridge.settings.save({
+        ...next,
+        chat: { baseUrl: next.chat.baseUrl, model: next.chat.model },
+        embedding: { baseUrl: next.embedding.baseUrl, model: next.embedding.model }
+      })
+      set({ settings: saved })
+    } catch {
+      // Keep the local theme responsive even when the provider settings are incomplete.
+    }
+  },
+
+  createSession: async (title = '新对话') => {
+    const created = await bridge.sessions.create(title)
+    const session = { ...created, mode: get().preferredMode }
+    set((state) => ({
+      sessions: [session, ...state.sessions.filter((item) => item.id !== session.id)],
+      activeSessionId: session.id,
+      view: 'chat',
+      selectedSkillId: undefined
+    }))
+    return session
+  },
+
+  selectSession: (id) => set({ activeSessionId: id, view: 'chat', selectedSkillId: undefined }),
+
+  renameSession: async (id, title) => {
+    const cleanTitle = title.trim()
+    if (!cleanTitle) return
+    set((state) => ({ sessions: replaceSession(state.sessions, id, (session) => ({ ...session, title: cleanTitle })) }))
+    try {
+      const updated = await bridge.sessions.rename(id, cleanTitle)
+      set((state) => ({ sessions: replaceSession(state.sessions, id, (session) => ({ ...session, ...updated, messages: updated.messages.length ? updated.messages : session.messages })) }))
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '重命名失败' })
+    }
+  },
+
+  deleteSession: async (id) => {
+    const previous = get().sessions
+    const remaining = previous.filter((session) => session.id !== id)
+    const wasActive = get().activeSessionId === id
+    set({ sessions: remaining, activeSessionId: wasActive ? undefined : get().activeSessionId, view: wasActive ? 'chat' : get().view })
+    try {
+      await bridge.sessions.remove(id)
+    } catch (error) {
+      set({ sessions: previous, error: error instanceof Error ? error.message : '删除失败' })
+    }
+  },
+
+  setRunMode: (mode) => {
+    const id = get().activeSessionId
+    if (!id) {
+      set({ preferredMode: mode })
+      return
+    }
+    set((state) => ({
+      preferredMode: mode,
+      sessions: replaceSession(state.sessions, id, (session) => ({ ...session, mode }))
+    }))
+  },
+
+  setKnowledgeBase: (knowledgeBaseId) => {
+    const id = get().activeSessionId
+    if (!id) return
+    set((state) => ({ sessions: replaceSession(state.sessions, id, (session) => ({ ...session, knowledgeBaseId })) }))
+  },
+
+  selectSkill: async (id) => {
+    let sessionId = get().activeSessionId
+    if (get().view === 'home' || !sessionId) {
+      const skillName = get().skills.find((skill) => skill.id === id)?.name ?? '新对话'
+      const created = await bridge.sessions.create(skillName)
+      const session = { ...created, mode: id === 'find-answer' ? 'knowledge' as const : get().preferredMode }
+      sessionId = session.id
+      set((state) => ({ sessions: [session, ...state.sessions.filter((item) => item.id !== session.id)] }))
+    }
+    set({ activeSessionId: sessionId, selectedSkillId: id, view: 'chat' })
+  },
+
+  sendMessage: async (content, options = {}) => {
+    const value = content.trim()
+    if (!value) return
+    let state = get()
+    let sessionId = state.activeSessionId
+    if (state.view === 'home' || !sessionId) {
+      const title = value.length > 24 ? `${value.slice(0, 24)}…` : value
+      const created = await bridge.sessions.create(title)
+      const session = { ...created, mode: state.preferredMode }
+      sessionId = session.id
+      set((current) => ({ sessions: [session, ...current.sessions], activeSessionId: session.id, view: 'chat' }))
+      state = get()
+    }
+    const session = state.sessions.find((item) => item.id === sessionId)
+    if (!session || state.activeRequests[sessionId]) return
+
+    const requestId = uid()
+    const skillId = options.skillId ?? state.selectedSkillId
+    const userMessage: ChatMessage = {
+      id: uid(),
+      sessionId,
+      role: 'user',
+      content: value,
+      createdAt: Date.now(),
+      status: 'complete',
+      skillId,
+      requestId
+    }
+    const shouldRename = session.title === '新对话' || session.messages.length === 0
+    const nextTitle = value.length > 24 ? `${value.slice(0, 24)}…` : value
+    set((current) => ({
+      sessions: replaceSession(current.sessions, sessionId!, (item) => ({
+        ...item,
+        title: shouldRename ? nextTitle : item.title,
+        updatedAt: Date.now(),
+        messages: [...item.messages, userMessage]
+      })),
+      activeRequests: { ...current.activeRequests, [sessionId!]: requestId },
+      selectedSkillId: undefined,
+      view: 'chat',
+      error: undefined
+    }))
+
+    if (shouldRename) void bridge.sessions.rename(sessionId, nextTitle).catch(() => undefined)
+    try {
+      await bridge.chat.send({
+        requestId,
+        sessionId,
+        content: value,
+        mode: session.mode,
+        knowledgeBaseId: session.knowledgeBaseId,
+        skillId
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '发送失败'
+      get().handleChatEvent({ type: 'error', requestId, sessionId, error: message })
+    }
+  },
+
+  stopGeneration: async () => {
+    const sessionId = get().activeSessionId
+    if (!sessionId) return
+    const requestId = get().activeRequests[sessionId]
+    if (!requestId) return
+    await bridge.chat.stop(requestId, sessionId)
+  },
+
+  regenerate: async (message) => {
+    const sessionId = message.sessionId
+    if (get().activeRequests[sessionId]) return
+    const requestId = uid()
+    set((state) => ({
+      sessions: replaceSession(state.sessions, sessionId, (session) => ({
+        ...session,
+        messages: session.messages.filter((item) => item.id !== message.id)
+      })),
+      activeRequests: { ...state.activeRequests, [sessionId]: requestId }
+    }))
+    try {
+      await bridge.chat.regenerate(sessionId, message.id, requestId)
+    } catch (error) {
+      get().handleChatEvent({ type: 'error', requestId, sessionId, error: error instanceof Error ? error.message : '重新生成失败' })
+    }
+  },
+
+  retryLast: async () => {
+    const session = get().sessions.find((item) => item.id === get().activeSessionId)
+    const userMessage = [...(session?.messages ?? [])].reverse().find((message) => message.role === 'user')
+    if (userMessage) await get().sendMessage(userMessage.content, { skillId: userMessage.skillId as SkillDefinition['id'] | undefined })
+  },
+
+  handleChatEvent: (event) => {
+    const expectedRequest = get().activeRequests[event.sessionId]
+    if (expectedRequest !== event.requestId) return
+
+    if (event.type === 'start') {
+      set((state) => ({
+        sessions: replaceSession(state.sessions, event.sessionId, (session) => ({
+          ...session,
+          messages: session.messages.some((message) => message.id === event.message.id)
+            ? session.messages
+            : [...session.messages, event.message]
+        }))
+      }))
+      return
+    }
+    if (event.type === 'token') {
+      set((state) => ({
+        sessions: updateMessage(state.sessions, event.sessionId, event.messageId, (message) => ({
+          ...message,
+          content: message.content + event.token,
+          status: 'streaming'
+        }))
+      }))
+      return
+    }
+    if (event.type === 'tool') {
+      set((state) => ({
+        toolCalls: [
+          ...state.toolCalls.filter((tool) => tool.toolCallId !== event.tool.toolCallId),
+          event.tool
+        ]
+      }))
+      return
+    }
+    if (event.type === 'complete') {
+      set((state) => {
+        const requests = { ...state.activeRequests }
+        delete requests[event.sessionId]
+        return {
+          sessions: updateMessage(state.sessions, event.sessionId, event.message.id, () => event.message),
+          activeRequests: requests
+        }
+      })
+      return
+    }
+    if (event.type === 'stopped') {
+      set((state) => {
+        const requests = { ...state.activeRequests }
+        delete requests[event.sessionId]
+        return {
+          sessions: replaceSession(state.sessions, event.sessionId, (session) => ({
+            ...session,
+            messages: session.messages.map((message) =>
+              message.requestId === event.requestId && message.status === 'streaming'
+                ? { ...message, status: 'stopped' }
+                : message
+            )
+          })),
+          activeRequests: requests
+        }
+      })
+      return
+    }
+    set((state) => {
+      const requests = { ...state.activeRequests }
+      delete requests[event.sessionId]
+      const hasMessage = event.messageId && state.sessions.some((session) => session.messages.some((message) => message.id === event.messageId))
+      const errorMessage: ChatMessage = {
+        id: event.messageId ?? uid(),
+        sessionId: event.sessionId,
+        role: 'assistant',
+        content: event.error,
+        createdAt: Date.now(),
+        status: 'error',
+        requestId: event.requestId
+      }
+      return {
+        sessions: hasMessage
+          ? updateMessage(state.sessions, event.sessionId, event.messageId!, (message) => ({ ...message, status: 'error', content: event.error }))
+          : replaceSession(state.sessions, event.sessionId, (session) => ({ ...session, messages: [...session.messages, errorMessage] })),
+        activeRequests: requests
+      }
+    })
+  },
+
+  handleImportProgress: (event) => set((state) => ({
+    importStates: {
+      ...state.importStates,
+      [event.sourceId]: { progress: event.progress, stage: event.stage, message: event.message }
+    }
+  })),
+
+  createKnowledgeBase: async (name) => {
+    try {
+      const created = await bridge.knowledge.create(name.trim())
+      set((state) => ({ knowledgeBases: [created, ...state.knowledgeBases] }))
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '创建知识库失败' })
+    }
+  },
+
+  renameKnowledgeBase: async (id, name) => {
+    try {
+      const updated = await bridge.knowledge.rename(id, name.trim())
+      set((state) => ({ knowledgeBases: state.knowledgeBases.map((item) => item.id === id ? { ...item, ...updated } : item) }))
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '重命名失败' })
+    }
+  },
+
+  deleteKnowledgeBase: async (id) => {
+    const previous = get().knowledgeBases
+    set({ knowledgeBases: previous.filter((item) => item.id !== id) })
+    try {
+      await bridge.knowledge.remove(id)
+    } catch (error) {
+      set({ knowledgeBases: previous, error: error instanceof Error ? error.message : '删除失败' })
+    }
+  },
+
+  importFiles: async (id) => {
+    try {
+      const updated = await bridge.knowledge.importFiles(id)
+      set((state) => ({ knowledgeBases: state.knowledgeBases.map((item) => item.id === id ? updated : item) }))
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '文件导入失败' })
+    }
+  },
+
+  importUrl: async (id, url) => {
+    try {
+      const updated = await bridge.knowledge.importUrl(id, url)
+      set((state) => ({ knowledgeBases: state.knowledgeBases.map((item) => item.id === id ? updated : item) }))
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '网页导入失败' })
+    }
+  },
+
+  saveSettings: async (settings, keys = {}) => {
+    try {
+      let saved = await bridge.settings.save({
+        ...settings,
+        chat: { baseUrl: settings.chat.baseUrl, model: settings.chat.model },
+        embedding: { baseUrl: settings.embedding.baseUrl, model: settings.embedding.model }
+      })
+      if (keys.chat !== undefined) saved = await bridge.settings.saveApiKey('chat', keys.chat)
+      if (keys.embedding !== undefined) saved = await bridge.settings.saveApiKey('embedding', keys.embedding)
+      applyTheme(saved)
+      set({ settings: saved })
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '设置保存失败' })
+      throw error
+    }
+  },
+
+  testConnection: (provider) => bridge.settings.testConnection(provider),
+
+  createArtifact: async (input) => {
+    const artifact = await bridge.artifacts.create(input)
+    set((state) => ({ artifacts: [artifact, ...state.artifacts] }))
+    return artifact
+  },
+
+  updateArtifact: async (id, patch) => {
+    try {
+      const updated = await bridge.artifacts.update(id, patch)
+      set((state) => ({ artifacts: state.artifacts.map((item) => item.id === id ? updated : item) }))
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '成果保存失败' })
+    }
+  },
+
+  deleteArtifact: async (id) => {
+    const previous = get().artifacts
+    set({ artifacts: previous.filter((item) => item.id !== id) })
+    try {
+      await bridge.artifacts.remove(id)
+    } catch (error) {
+      set({ artifacts: previous, error: error instanceof Error ? error.message : '成果删除失败' })
+    }
+  },
+
+  exportArtifact: async (id) => {
+    try {
+      await bridge.artifacts.export(id)
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '成果导出失败' })
+    }
+  },
+
+  setToolEnabled: async (name, enabled) => {
+    try {
+      const tools = await bridge.tools.setEnabled(name, enabled)
+      set({ tools })
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '工具状态更新失败' })
+    }
+  },
+
+  confirmTool: async (tool, allowed) => {
+    set((state) => ({ toolCalls: state.toolCalls.map((item) => item.toolCallId === tool.toolCallId ? { ...item, status: allowed ? 'running' : 'rejected' } : item) }))
+    try {
+      await bridge.tools.confirm(tool.requestId, tool.toolCallId, allowed)
+    } catch (error) {
+      set((state) => ({ toolCalls: state.toolCalls.map((item) => item.toolCallId === tool.toolCallId ? { ...item, status: 'error', error: error instanceof Error ? error.message : '执行失败' } : item) }))
+    }
+  },
+
+  clearError: () => set({ error: undefined })
+}))
+
+useAppStore.subscribe((state) => {
+  if (state.loading) return
+  const snapshot: AppBootstrap = {
+    settings: state.settings,
+    sessions: state.sessions,
+    knowledgeBases: state.knowledgeBases,
+    artifacts: state.artifacts,
+    skills: state.skills,
+    tools: state.tools
+  }
+  saveMockBootstrap(snapshot)
+})

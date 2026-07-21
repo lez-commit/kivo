@@ -1,0 +1,143 @@
+.settings {
+  max-width: 940px;
+}
+
+.provider,
+.general {
+  padding: 0 0 28px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border);
+}
+
+.providerTitle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.providerTitle h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.providerTitle p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.providerFields {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1fr;
+  gap: 15px;
+  margin-top: 18px;
+}
+
+.providerFields label > span:first-child small {
+  margin-left: 7px;
+  color: var(--success);
+  font-weight: 500;
+}
+
+.secretInput {
+  position: relative;
+  display: block;
+}
+
+.secretInput input {
+  width: 100%;
+  height: 42px;
+  padding: 0 40px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--surface);
+}
+
+.secretInput input:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus);
+}
+
+.secretInput button {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.secretInput button:hover {
+  background: var(--surface-hover);
+}
+
+.secretInput svg {
+  width: 16px;
+  height: 16px;
+}
+
+.testSuccess,
+.testError {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 -5px;
+  font-size: 12px;
+}
+
+.testSuccess { color: var(--success); }
+.testError { color: var(--danger); }
+
+.testSuccess svg,
+.testError svg {
+  width: 15px;
+  height: 15px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+.generalGrid {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 20px 28px;
+  margin-top: 18px;
+}
+
+.generalGrid > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.range {
+  width: 100%;
+  height: 42px;
+  accent-color: var(--primary);
+}
+
+.pathField {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1120px) {
+  .providerFields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .providerFields > label:last-child {
+    grid-column: 1 / -1;
+  }
+}

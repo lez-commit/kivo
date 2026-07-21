@@ -1,0 +1,399 @@
+.sidebar {
+  position: relative;
+  z-index: 50;
+  display: flex;
+  flex: 0 0 var(--sidebar-width);
+  flex-direction: column;
+  width: var(--sidebar-width);
+  height: 100dvh;
+  padding: 31px 25px 0;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+  transition: width 220ms ease, flex-basis 220ms ease, padding 220ms ease;
+}
+
+.collapsed {
+  align-items: center;
+  flex-basis: 78px;
+  width: 78px;
+  padding: 24px 10px 16px;
+  gap: 14px;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.newChat {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  width: 100%;
+  height: 55px;
+  margin-top: 31px;
+  padding: 0 15px;
+  border-radius: 13px;
+  color: #fff;
+  text-align: left;
+  background: var(--primary);
+  box-shadow: 0 8px 20px rgba(36, 99, 243, 0.2);
+  font-size: 18px;
+  font-weight: 600;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.newChat:hover {
+  background: var(--primary-hover);
+  transform: translateY(-1px);
+}
+
+.newChat svg {
+  width: 24px;
+  height: 24px;
+}
+
+.newChat kbd {
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.1);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.recent {
+  min-height: 0;
+  margin-top: 38px;
+}
+
+.recent h2 {
+  margin: 0 5px 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sessionList {
+  display: flex;
+  flex-direction: column;
+  max-height: min(260px, 28vh);
+  overflow: visible auto;
+}
+
+.sessionRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 23px minmax(0, 1fr) 25px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 2px 0 5px;
+  border-radius: 8px;
+}
+
+.sessionRow:hover,
+.sessionActive {
+  background: var(--surface-hover);
+}
+
+.sessionRow > svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sessionSelect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: 42px;
+  padding: 0 4px 0 2px;
+  background: transparent;
+  text-align: left;
+}
+
+.sessionSelect span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sessionSelect time {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sessionRow input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 5px;
+  border: 1px solid var(--primary);
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.sessionMore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 29px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  background: transparent;
+  opacity: 0;
+}
+
+.sessionRow:hover .sessionMore,
+.sessionMore:focus-visible {
+  opacity: 1;
+}
+
+.sessionMore:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.sessionMore svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sessionMenu {
+  position: absolute;
+  z-index: 80;
+  top: 37px;
+  right: 0;
+  width: 126px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.sessionMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.sessionMenu button:hover {
+  background: var(--surface-hover);
+}
+
+.sessionMenu svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sessionMenu .deleteAction {
+  color: var(--danger);
+}
+
+.emptySessions {
+  margin: 10px 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.allChats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 7px;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 14px;
+}
+
+.allChats svg {
+  width: 17px;
+  height: 17px;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 25px;
+  padding-top: 23px;
+  border-top: 1px solid var(--border);
+}
+
+.navigation button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 47px;
+  padding: 0 7px;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  font-size: 16px;
+  text-align: left;
+}
+
+.navigation button:hover,
+.navigation .navActive {
+  color: var(--primary);
+  background: var(--surface-hover);
+}
+
+.navigation svg {
+  width: 20px;
+  height: 20px;
+}
+
+.userArea {
+  position: relative;
+  margin-top: auto;
+  padding: 17px 0 25px;
+  border-top: 1px solid var(--border);
+}
+
+.userButton {
+  display: grid;
+  grid-template-columns: 46px 1fr 20px;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+}
+
+.avatar,
+.compactAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: #dce7ff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.userName {
+  display: flex;
+  flex-direction: column;
+  padding-left: 13px;
+}
+
+.userName strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.userName small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.userButton > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.userMenu {
+  position: absolute;
+  z-index: 90;
+  right: 0;
+  bottom: 80px;
+  left: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.userMenu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: transparent;
+}
+
+.userMenu button:hover {
+  background: var(--surface-hover);
+}
+
+.userMenu svg {
+  width: 17px;
+  height: 17px;
+}
+
+.compactNav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.compactAvatar {
+  margin-top: auto;
+  border: 0;
+}
+
+@media (max-height: 820px) {
+  .sidebar {
+    padding-top: 20px;
+  }
+
+  .newChat {
+    margin-top: 18px;
+  }
+
+  .recent {
+    margin-top: 22px;
+  }
+
+  .sessionList {
+    max-height: 192px;
+  }
+
+  .sessionRow {
+    min-height: 38px;
+  }
+
+  .sessionSelect {
+    height: 36px;
+  }
+
+  .navigation {
+    margin-top: 14px;
+    padding-top: 13px;
+  }
+
+  .navigation button {
+    height: 40px;
+  }
+
+  .userArea {
+    padding-bottom: 15px;
+  }
+}

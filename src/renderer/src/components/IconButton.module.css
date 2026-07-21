@@ -1,0 +1,116 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--text);
+  background: var(--surface);
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--primary);
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+.button::after {
+  position: absolute;
+  z-index: 80;
+  right: 0;
+  top: calc(100% + 8px);
+  width: max-content;
+  max-width: 180px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #fff;
+  background: #172033;
+  content: attr(data-tooltip);
+  font-size: 12px;
+  line-height: 1.2;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.button:hover::after,
+.button:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.small {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.small svg {
+  width: 17px;
+  height: 17px;
+}
+
+.medium {
+  width: 54px;
+  height: 54px;
+}
+
+.medium svg {
+  width: 23px;
+  height: 23px;
+}
+
+.large {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+
+.large svg {
+  width: 30px;
+  height: 30px;
+}
+
+.primary {
+  border-color: var(--primary);
+  color: #fff;
+  background: var(--primary);
+}
+
+.primary:hover:not(:disabled) {
+  border-color: var(--primary-hover);
+  color: #fff;
+  background: var(--primary-hover);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.indicator {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+
+.online {
+  background: var(--success);
+}
+
+.offline {
+  background: var(--text-muted);
+}

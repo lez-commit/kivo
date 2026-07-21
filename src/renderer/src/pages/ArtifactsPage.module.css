@@ -1,0 +1,196 @@
+.layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  min-height: 540px;
+  height: 100%;
+  gap: 27px;
+}
+
+.list {
+  min-height: 0;
+  padding-right: 14px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.list button {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 9px;
+  border-radius: 8px;
+  text-align: left;
+  background: transparent;
+}
+
+.list button:hover,
+.list button.selected {
+  background: var(--surface-hover);
+}
+
+.list button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.list svg {
+  width: 18px;
+  height: 18px;
+}
+
+.list button > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.list strong {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.list small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.editor {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.editorHeader {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--border);
+}
+
+.editorHeader > input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  outline: 0;
+  background: transparent;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.editorHeader > input:hover,
+.editorHeader > input:focus {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.deleteButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--danger);
+  background: var(--surface);
+}
+
+.deleteButton svg {
+  width: 17px;
+  height: 17px;
+}
+
+.tabs {
+  display: flex;
+  gap: 18px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  position: relative;
+  padding: 0 3px;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 13px;
+}
+
+.tabs button.activeTab {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.tabs button.activeTab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--primary);
+  content: '';
+}
+
+.editor > textarea,
+.preview {
+  flex: 1;
+  min-height: 0;
+  margin-top: 18px;
+}
+
+.editor > textarea {
+  width: 100%;
+  padding: 18px;
+  resize: none;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--surface);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.editor > textarea:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus);
+}
+
+.preview {
+  padding: 8px 5px 40px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1120px) {
+  .layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .actions :global(button) {
+    min-width: 40px;
+    padding: 0 10px;
+    font-size: 0;
+  }
+}
