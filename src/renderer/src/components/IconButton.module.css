@@ -18,30 +18,33 @@
   transform: translateY(-1px);
 }
 
-.button::after {
-  position: absolute;
-  z-index: 80;
-  right: 0;
-  top: calc(100% + 8px);
+.tooltip {
+  position: fixed;
+  z-index: 1000;
   width: max-content;
-  max-width: 180px;
+  max-width: 168px;
   padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
   color: #fff;
   background: #172033;
-  content: attr(data-tooltip);
+  box-shadow: 0 5px 14px rgba(10, 18, 35, 0.18);
   font-size: 12px;
   line-height: 1.2;
+  text-align: center;
+  white-space: normal;
   pointer-events: none;
-  opacity: 0;
-  transform: translateY(-3px);
-  transition: opacity 120ms ease, transform 120ms ease;
+  transform: translateX(-50%);
+  animation: tooltipIn 120ms ease-out both;
 }
 
-.button:hover::after,
-.button:focus-visible::after {
-  opacity: 1;
-  transform: translateY(0);
+.tooltipAbove {
+  transform: translate(-50%, -100%);
+}
+
+@keyframes tooltipIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .small {

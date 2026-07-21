@@ -15,7 +15,8 @@ import {
   Trash2,
   UserRound
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AppView } from '@shared/types'
 import clsx from '../lib/clsx'
 import { useAppStore } from '../store/appStore'
@@ -38,12 +39,59 @@ const relativeTime = (timestamp: number): string => {
   return `${Math.max(2, Math.round(diff / 86_400_000))} 天前`
 }
 
+const SESSION_MENU_WIDTH = 126
+const SESSION_MENU_HEIGHT = 82
+const POPUP_GAP = 6
+const VIEWPORT_PADDING = 8
+
+const getSessionMenuPosition = (
+  anchor: HTMLButtonElement,
+  menu?: HTMLDivElement | null
+): { left: number; top: number } => {
+  const rect = anchor.getBoundingClientRect()
+  const width = menu?.offsetWidth || SESSION_MENU_WIDTH
+  const height = menu?.offsetHeight || SESSION_MENU_HEIGHT
+  const maxLeft = Math.max(VIEWPORT_PADDING, window.innerWidth - width - VIEWPORT_PADDING)
+  const left = Math.min(Math.max(rect.right - width, VIEWPORT_PADDING), maxLeft)
+  const below = rect.bottom + POPUP_GAP
+  const top = below + height <= window.innerHeight - VIEWPORT_PADDING
+    ? below
+    : Math.max(VIEWPORT_PADDING, rect.top - height - POPUP_GAP)
+
+  return { left, top }
+}
+
+const handleMenuNavigation = (event: React.KeyboardEvent<HTMLElement>): void => {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+  )
+  if (items.length === 0) return
+
+  event.preventDefault()
+  const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement)
+  let nextIndex = 0
+  if (event.key === 'End') nextIndex = items.length - 1
+  if (event.key === 'ArrowDown') nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length
+  if (event.key === 'ArrowUp') nextIndex = activeIndex < 0 ? items.length - 1 : (activeIndex - 1 + items.length) % items.length
+  items[nextIndex]?.focus()
+}
+
 export function AppSidebar(): React.JSX.Element {
   const [menuSessionId, setMenuSessionId] = useState<string>()
   const [renamingId, setRenamingId] = useState<string>()
   const [renameValue, setRenameValue] = useState('')
   const [showAll, setShowAll] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [sessionMenuPosition, setSessionMenuPosition] = useState<{ left: number; top: number }>()
+  const sessionMenuId = useId()
+  const userMenuId = useId()
+  const userButtonRef = useRef<HTMLButtonElement>(null)
+  const userMenuRef = useRef<HTMLDivElement>(null)
+  const sessionListRef = useRef<HTMLDivElement>(null)
+  const sessionMenuRef = useRef<HTMLDivElement>(null)
+  const sessionMenuButtonRefs = useRef(new Map<string, HTMLButtonElement>())
+  const skipRenameBlurRef = useRef(false)
   const collapsed = useAppStore((state) => state.sidebarCollapsed)
   const sessions = useAppStore((state) => state.sessions)
   const activeSessionId = useAppStore((state) => state.activeSessionId)
@@ -61,6 +109,32 @@ export function AppSidebar(): React.JSX.Element {
       .slice(0, showAll ? 20 : 5),
     [sessions, showAll]
   )
+  const menuSession = sessions.find((session) => session.id === menuSessionId)
+
+  const updateSessionMenuPosition = useCallback((sessionId: string): void => {
+    const anchor = sessionMenuButtonRefs.current.get(sessionId)
+    if (!anchor?.isConnected) {
+      setMenuSessionId(undefined)
+      return
+    }
+
+    const anchorRect = anchor.getBoundingClientRect()
+    const listRect = sessionListRef.current?.getBoundingClientRect()
+    const hasAnchorGeometry = anchorRect.width > 0 || anchorRect.height > 0
+    const outsideViewport = hasAnchorGeometry && (anchorRect.bottom <= 0
+      || anchorRect.top >= window.innerHeight
+      || anchorRect.right <= 0
+      || anchorRect.left >= window.innerWidth)
+    const outsideSessionList = hasAnchorGeometry && listRect && listRect.height > 0
+      ? anchorRect.bottom <= listRect.top || anchorRect.top >= listRect.bottom
+      : false
+    if (outsideViewport || outsideSessionList) {
+      setMenuSessionId(undefined)
+      return
+    }
+
+    setSessionMenuPosition(getSessionMenuPosition(anchor, sessionMenuRef.current))
+  }, [])
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent): void => {
@@ -68,15 +142,58 @@ export function AppSidebar(): React.JSX.Element {
         event.preventDefault()
         void createSession()
       }
+      if (event.key === 'Escape') {
+        const focusTarget = menuSessionId
+          ? sessionMenuButtonRefs.current.get(menuSessionId)
+          : userMenuOpen
+            ? userButtonRef.current
+            : undefined
+        setMenuSessionId(undefined)
+        setSessionMenuPosition(undefined)
+        setUserMenuOpen(false)
+        if (focusTarget) window.setTimeout(() => focusTarget.focus())
+      }
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [createSession])
+  }, [createSession, menuSessionId, userMenuOpen])
+
+  useEffect(() => {
+    if (!menuSessionId) return
+    updateSessionMenuPosition(menuSessionId)
+    const handleLayoutChange = (): void => updateSessionMenuPosition(menuSessionId)
+    window.addEventListener('resize', handleLayoutChange)
+    window.addEventListener('scroll', handleLayoutChange, true)
+    return () => {
+      window.removeEventListener('resize', handleLayoutChange)
+      window.removeEventListener('scroll', handleLayoutChange, true)
+    }
+  }, [menuSessionId, updateSessionMenuPosition])
+
+  useEffect(() => {
+    if (!menuSessionId) return
+    sessionMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+  }, [menuSessionId])
+
+  useEffect(() => {
+    if (!userMenuOpen) return
+    userMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+  }, [userMenuOpen])
+
+  useEffect(() => {
+    if (!collapsed) return
+    setMenuSessionId(undefined)
+    setSessionMenuPosition(undefined)
+    setUserMenuOpen(false)
+    setRenamingId(undefined)
+  }, [collapsed])
 
   const beginRename = (id: string, title: string): void => {
+    skipRenameBlurRef.current = false
     setRenamingId(id)
     setRenameValue(title)
     setMenuSessionId(undefined)
+    setSessionMenuPosition(undefined)
   }
 
   const commitRename = (): void => {
@@ -84,141 +201,217 @@ export function AppSidebar(): React.JSX.Element {
     setRenamingId(undefined)
   }
 
-  if (collapsed) {
-    return (
-      <aside className={clsx(styles.sidebar, styles.collapsed)} aria-label="主导航">
-        <BrandLogo size="compact" onClick={() => navigate('home')} />
-        <IconButton icon={ChevronRight} label="展开侧边栏" size="small" tone="ghost" onClick={toggleSidebar} />
-        <IconButton icon={Plus} label="新建对话" tone="primary" onClick={() => void createSession()} />
-        <nav className={styles.compactNav}>
-          {navItems.map((item) => (
-            <IconButton
-              key={item.view}
-              icon={item.icon}
-              label={item.label}
-              tone={view === item.view ? 'primary' : 'ghost'}
-              onClick={() => navigate(item.view)}
-            />
-          ))}
-        </nav>
-        <button type="button" className={styles.compactAvatar} aria-label="用户菜单" title="用户菜单" onClick={() => setUserMenuOpen((open) => !open)}>L</button>
-      </aside>
-    )
+  const cancelRename = (id: string): void => {
+    skipRenameBlurRef.current = true
+    setRenamingId(undefined)
+    setRenameValue('')
+    window.setTimeout(() => sessionMenuButtonRefs.current.get(id)?.focus())
+  }
+
+  const toggleSessionMenu = (id: string, anchor: HTMLButtonElement): void => {
+    setUserMenuOpen(false)
+    if (menuSessionId === id) {
+      setMenuSessionId(undefined)
+      setSessionMenuPosition(undefined)
+      return
+    }
+    setSessionMenuPosition(getSessionMenuPosition(anchor))
+    setMenuSessionId(id)
+  }
+
+  const collapseSidebar = (event: React.MouseEvent<HTMLButtonElement>): void => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    toggleSidebar()
+    if (event.detail === 0) {
+      window.setTimeout(() => {
+        document.querySelector<HTMLButtonElement>('[aria-label="展开侧边栏"]')?.focus()
+      })
+    }
   }
 
   return (
-    <aside className={styles.sidebar} aria-label="主导航">
-      <div className={styles.brandRow}>
-        <BrandLogo size="sidebar" onClick={() => navigate('home')} />
-        <IconButton icon={ChevronLeft} label="折叠侧边栏" size="small" onClick={toggleSidebar} />
-      </div>
-
-      <button type="button" className={styles.newChat} onClick={() => void createSession()}>
-        <Plus aria-hidden="true" />
-        <span>新建对话</span>
-        <kbd>⌘ N</kbd>
-      </button>
-
-      <section className={styles.recent} aria-labelledby="recent-heading">
-        <h2 id="recent-heading">最近对话</h2>
-        <div className={styles.sessionList}>
-          {visibleSessions.map((session) => (
-            <div
-              className={clsx(styles.sessionRow, activeSessionId === session.id && view === 'chat' && styles.sessionActive)}
-              key={session.id}
-            >
-              <MessageCircle aria-hidden="true" />
-              {renamingId === session.id ? (
-                <input
-                  autoFocus
-                  value={renameValue}
-                  onChange={(event) => setRenameValue(event.target.value)}
-                  onBlur={commitRename}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') commitRename()
-                    if (event.key === 'Escape') setRenamingId(undefined)
-                  }}
-                  aria-label="会话名称"
-                />
-              ) : (
-                <button type="button" className={styles.sessionSelect} onClick={() => selectSession(session.id)} title={session.title}>
-                  <span>{session.title}</span>
-                  <time>{relativeTime(session.updatedAt)}</time>
-                </button>
-              )}
-              <button
-                type="button"
-                className={styles.sessionMore}
-                aria-label={`管理会话：${session.title}`}
-                title="管理会话"
-                onClick={() => setMenuSessionId((id) => id === session.id ? undefined : session.id)}
-              >
-                <MoreHorizontal aria-hidden="true" />
-              </button>
-              {menuSessionId === session.id && (
-                <div className={styles.sessionMenu} role="menu">
-                  <button type="button" role="menuitem" onClick={() => beginRename(session.id, session.title)}>
-                    <Pencil aria-hidden="true" />重命名
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={styles.deleteAction}
-                    onClick={() => {
-                      setMenuSessionId(undefined)
-                      if (window.confirm(`确定删除“${session.title}”吗？`)) void deleteSession(session.id)
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" />删除
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-          {visibleSessions.length === 0 && <p className={styles.emptySessions}>还没有对话</p>}
+    <>
+      <aside
+        className={clsx(styles.sidebar, collapsed && styles.collapsed)}
+        aria-label="主导航"
+        aria-hidden={collapsed}
+        inert={collapsed}
+        data-collapsed={collapsed}
+      >
+      <div className={styles.sidebarInner}>
+        <div className={styles.brandRow}>
+          <BrandLogo size="sidebar" onClick={() => navigate('home')} />
+          <IconButton
+            icon={ChevronLeft}
+            label="收起侧边栏"
+            size="small"
+            tone="ghost"
+            aria-expanded={!collapsed}
+            onClick={collapseSidebar}
+          />
         </div>
-        {sessions.length > 5 && (
-          <button type="button" className={styles.allChats} onClick={() => setShowAll((value) => !value)}>
-            <span>{showAll ? '收起对话' : '查看全部对话'}</span>
-            {showAll ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
-          </button>
-        )}
-      </section>
 
-      <nav className={styles.navigation} aria-label="功能导航">
-        {navItems.map((item) => {
-          const Icon = item.icon
-          return (
+        <button type="button" className={styles.newChat} onClick={() => void createSession()}>
+          <Plus aria-hidden="true" />
+          <span>新建对话</span>
+          <kbd>⌘ N</kbd>
+        </button>
+
+        <section className={styles.recent} aria-labelledby="recent-heading">
+          <h2 id="recent-heading">最近对话</h2>
+          <div className={styles.sessionList} ref={sessionListRef}>
+            {visibleSessions.map((session) => (
+              <div
+                className={clsx(styles.sessionRow, activeSessionId === session.id && view === 'chat' && styles.sessionActive)}
+                key={session.id}
+              >
+                <MessageCircle aria-hidden="true" />
+                {renamingId === session.id ? (
+                  <input
+                    autoFocus
+                    value={renameValue}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    onBlur={() => {
+                      if (skipRenameBlurRef.current) {
+                        skipRenameBlurRef.current = false
+                        return
+                      }
+                      commitRename()
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') commitRename()
+                      if (event.key === 'Escape') {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        cancelRename(session.id)
+                      }
+                    }}
+                    aria-label="会话名称"
+                  />
+                ) : (
+                  <button type="button" className={styles.sessionSelect} onClick={() => selectSession(session.id)} title={session.title}>
+                    <span>{session.title}</span>
+                    <time>{relativeTime(session.updatedAt)}</time>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={styles.sessionMore}
+                  ref={(node) => {
+                    if (node) sessionMenuButtonRefs.current.set(session.id, node)
+                    else sessionMenuButtonRefs.current.delete(session.id)
+                  }}
+                  aria-label={`管理会话：${session.title}`}
+                  title="管理会话"
+                  aria-haspopup="menu"
+                  aria-expanded={menuSessionId === session.id}
+                  aria-controls={menuSessionId === session.id ? sessionMenuId : undefined}
+                  onClick={(event) => toggleSessionMenu(session.id, event.currentTarget)}
+                >
+                  <MoreHorizontal aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+            {visibleSessions.length === 0 && <p className={styles.emptySessions}>还没有对话</p>}
+          </div>
+          {sessions.length > 5 && (
             <button
               type="button"
-              key={item.view}
-              className={clsx(view === item.view && styles.navActive)}
-              aria-current={view === item.view ? 'page' : undefined}
-              onClick={() => navigate(item.view)}
+              className={styles.allChats}
+              aria-expanded={showAll}
+              onClick={() => setShowAll((value) => !value)}
             >
-              <Icon aria-hidden="true" />
-              <span>{item.label}</span>
+              <span>{showAll ? '收起对话' : '查看全部对话'}</span>
+              {showAll ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
             </button>
-          )
-        })}
-      </nav>
+          )}
+        </section>
 
-      <div className={styles.userArea}>
-        <button type="button" className={styles.userButton} onClick={() => setUserMenuOpen((open) => !open)} aria-expanded={userMenuOpen}>
-          <span className={styles.avatar}>L</span>
-          <span className={styles.userName}>
-            <strong>Lemon</strong>
-            <small>个人版</small>
-          </span>
-          <ChevronDown aria-hidden="true" />
-        </button>
-        {userMenuOpen && (
-          <div className={styles.userMenu} role="menu">
-            <button type="button" role="menuitem" onClick={() => { navigate('home'); setUserMenuOpen(false) }}><Home aria-hidden="true" />返回首页</button>
-            <button type="button" role="menuitem" onClick={() => { navigate('settings'); setUserMenuOpen(false) }}><UserRound aria-hidden="true" />个人设置</button>
-          </div>
-        )}
-      </div>
-    </aside>
+        <nav className={styles.navigation} aria-label="功能导航">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <button
+                type="button"
+                key={item.view}
+                className={clsx(view === item.view && styles.navActive)}
+                aria-current={view === item.view ? 'page' : undefined}
+                onClick={() => navigate(item.view)}
+              >
+                <Icon aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className={styles.userArea}>
+          <button
+            type="button"
+            className={styles.userButton}
+            ref={userButtonRef}
+            aria-label="用户菜单"
+            aria-haspopup="menu"
+            aria-expanded={userMenuOpen}
+            aria-controls={userMenuOpen ? userMenuId : undefined}
+            onClick={() => {
+              setMenuSessionId(undefined)
+              setSessionMenuPosition(undefined)
+              setUserMenuOpen((open) => !open)
+            }}
+          >
+            <span className={styles.avatar}>L</span>
+            <span className={styles.userName}>
+              <strong>Lemon</strong>
+              <small>个人版</small>
+            </span>
+            <ChevronDown aria-hidden="true" />
+          </button>
+          {userMenuOpen && (
+            <div
+              id={userMenuId}
+              ref={userMenuRef}
+              className={styles.userMenu}
+              role="menu"
+              aria-label="用户菜单"
+              onKeyDown={handleMenuNavigation}
+            >
+              <button type="button" role="menuitem" onClick={() => { navigate('home'); setUserMenuOpen(false); window.setTimeout(() => userButtonRef.current?.focus()) }}><Home aria-hidden="true" />返回首页</button>
+              <button type="button" role="menuitem" onClick={() => { navigate('settings'); setUserMenuOpen(false); window.setTimeout(() => userButtonRef.current?.focus()) }}><UserRound aria-hidden="true" />个人设置</button>
+            </div>
+          )}
+        </div>
+        </div>
+      </aside>
+      {menuSessionId && menuSession && sessionMenuPosition && createPortal(
+        <div
+          id={sessionMenuId}
+          ref={sessionMenuRef}
+          className={styles.sessionMenu}
+          role="menu"
+          aria-label={`管理会话：${menuSession.title}`}
+          style={sessionMenuPosition}
+          onKeyDown={handleMenuNavigation}
+        >
+          <button type="button" role="menuitem" onClick={() => beginRename(menuSession.id, menuSession.title)}>
+            <Pencil aria-hidden="true" />重命名
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.deleteAction}
+            onClick={() => {
+              setMenuSessionId(undefined)
+              setSessionMenuPosition(undefined)
+              if (window.confirm(`确定删除“${menuSession.title}”吗？`)) void deleteSession(menuSession.id)
+              else window.setTimeout(() => sessionMenuButtonRefs.current.get(menuSession.id)?.focus())
+            }}
+          >
+            <Trash2 aria-hidden="true" />删除
+          </button>
+        </div>,
+        document.body
+      )}
+    </>
   )
 }

@@ -84,11 +84,10 @@ pnpm pack:win
 
 ## 当前发布验证
 
-2026-07-21 在 Apple Silicon macOS 上完成：
+2026-07-21 至 2026-07-22 在 Apple Silicon macOS 上完成：
 
-- `pnpm typecheck` 通过。
-- `pnpm test` 通过：18 个测试文件、77 项测试全部成功。
-- `pnpm build` 通过，生产 Renderer、主进程和 preload 均成功生成。
+- `pnpm verify` 通过：TypeScript 类型检查成功，Vitest 20 个测试文件、94 项测试全部成功，Electron Vite 生产构建成功生成 Renderer、主进程和 preload。
+- 长对话滚动 QA 通过：使用 `ResizeObserver` 修复消息布局增高后的底部跟随，最终测得底部距离为 `0`；用户主动向上滚动时不会被强制拉回。证据见 [`screenshots/qa-conversation-scroll-layout-final.png`](screenshots/qa-conversation-scroll-layout-final.png)。
 - `pnpm pack:mac` 通过，生成 `release/mac-arm64/Kivo.app`。
 - 打包应用使用 `/tmp` 下的隔离用户目录启动并保持运行，确认主进程、沙箱 Renderer 和内置 MCP 子进程都已运行，随后正常退出；没有复用或修改开发环境数据。
 - Windows x64 NSIS 配置已完成静态校验，但未在 Windows 上构建、安装或卸载验证。

@@ -45,6 +45,10 @@
   font-size: 11px;
 }
 
+.header > :global(button[aria-label='展开侧边栏']) {
+  margin-left: var(--window-controls-inline-offset);
+}
+
 .scrollArea {
   flex: 1;
   min-height: 0;

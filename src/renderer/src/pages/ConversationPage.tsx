@@ -4,7 +4,6 @@ import {
   ChevronDown,
   Copy,
   Database,
-  PanelLeft,
   RefreshCw,
   RotateCcw,
   Sparkles
@@ -13,11 +12,13 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChatMessage, Citation } from '@shared/types'
 import { bridge } from '../lib/bridge'
 import { Composer } from '../components/Composer'
-import { IconButton } from '../components/IconButton'
 import { MarkdownMessage } from '../components/MarkdownMessage'
+import { SidebarExpandButton } from '../components/SidebarExpandButton'
 import { ToolCallCard } from '../components/ToolCallCard'
 import { useAppStore } from '../store/appStore'
 import styles from './ConversationPage.module.css'
+
+const AUTO_SCROLL_THRESHOLD = 96
 
 function CitationList({ citations }: { citations: Citation[] }): React.JSX.Element {
   return (
@@ -92,6 +93,9 @@ function MessageActions({ message }: { message: ChatMessage }): React.JSX.Elemen
 export function ConversationPage(): React.JSX.Element | null {
   const [draft, setDraft] = useState('')
   const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
+  const layoutScrollFrameRef = useRef<number | null>(null)
+  const shouldFollowOutputRef = useRef(true)
   const previousSessionIdRef = useRef<string | undefined>(undefined)
   const wasStreamingRef = useRef(false)
   const session = useAppStore((state) => state.sessions.find((item) => item.id === state.activeSessionId))
@@ -101,7 +105,6 @@ export function ConversationPage(): React.JSX.Element | null {
   const activeRequests = useAppStore((state) => state.activeRequests)
   const sendMessage = useAppStore((state) => state.sendMessage)
   const retryLast = useAppStore((state) => state.retryLast)
-  const toggleSidebar = useAppStore((state) => state.toggleSidebar)
   const sidebarCollapsed = useAppStore((state) => state.sidebarCollapsed)
   const toolCalls = useMemo(
     () => allToolCalls.filter((tool) => tool.sessionId === activeSessionId),
@@ -117,7 +120,8 @@ export function ConversationPage(): React.JSX.Element | null {
     const finishedStreaming = !sessionChanged && wasStreamingRef.current && !isStreaming
     const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const scrollArea = scrollAreaRef.current
-    if (scrollArea) {
+    if (sessionChanged) shouldFollowOutputRef.current = true
+    if (scrollArea && shouldFollowOutputRef.current) {
       if (finishedStreaming && !reduceMotion) {
         scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: 'smooth' })
       } else {
@@ -128,6 +132,35 @@ export function ConversationPage(): React.JSX.Element | null {
     wasStreamingRef.current = isStreaming
   }, [isStreaming, session, toolCalls])
 
+  useLayoutEffect(() => {
+    const scrollArea = scrollAreaRef.current
+    const messages = messagesRef.current
+    if (!session || !scrollArea || !messages || typeof ResizeObserver === 'undefined') return
+
+    const observer = new ResizeObserver(() => {
+      if (!shouldFollowOutputRef.current) return
+      if (layoutScrollFrameRef.current !== null) return
+
+      layoutScrollFrameRef.current = window.requestAnimationFrame(() => {
+        layoutScrollFrameRef.current = null
+        if (!shouldFollowOutputRef.current) return
+        // Observe the content container rather than the scroller so this write cannot
+        // resize the observed element and recursively trigger the observer.
+        scrollArea.scrollTop = scrollArea.scrollHeight
+      })
+    })
+
+    observer.observe(messages)
+
+    return () => {
+      observer.disconnect()
+      if (layoutScrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(layoutScrollFrameRef.current)
+        layoutScrollFrameRef.current = null
+      }
+    }
+  }, [session?.id])
+
   if (!session) return null
 
   const send = (): void => {
@@ -137,18 +170,30 @@ export function ConversationPage(): React.JSX.Element | null {
     void sendMessage(value, { skillId: selectedSkill?.id })
   }
 
+  const updateOutputFollowing = (): void => {
+    const scrollArea = scrollAreaRef.current
+    if (!scrollArea) return
+    const distanceFromBottom = scrollArea.scrollHeight - scrollArea.clientHeight - scrollArea.scrollTop
+    shouldFollowOutputRef.current = distanceFromBottom <= AUTO_SCROLL_THRESHOLD
+  }
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        {sidebarCollapsed && <IconButton icon={PanelLeft} label="展开侧边栏" size="small" tone="ghost" onClick={toggleSidebar} />}
+        {sidebarCollapsed && <SidebarExpandButton />}
         <div className={styles.heading}>
           <h1>{session.title}</h1>
           <span>{session.mode === 'knowledge' ? '资料问答' : session.mode === 'tools' ? '工具模式' : session.mode === 'chat' ? '仅对话' : '智能选择'}</span>
         </div>
       </header>
 
-      <div ref={scrollAreaRef} className={styles.scrollArea} data-testid="conversation-scroll-area">
-        <div className={styles.messages}>
+      <div
+        ref={scrollAreaRef}
+        className={styles.scrollArea}
+        data-testid="conversation-scroll-area"
+        onScroll={updateOutputFollowing}
+      >
+        <div ref={messagesRef} className={styles.messages}>
           {session.messages.map((message) => {
             const relatedTools = toolCalls.filter((tool) => tool.requestId === message.requestId)
             return (

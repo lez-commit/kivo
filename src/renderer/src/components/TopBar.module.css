@@ -18,6 +18,7 @@
 .leftButton {
   justify-self: start;
   margin-top: -1px;
+  margin-left: var(--window-controls-inline-offset);
 }
 
 .welcome {
@@ -47,8 +48,6 @@
 }
 
 .bar:not(.welcome) .importButton {
-  position: relative;
-  left: -110px;
   min-width: 276px;
   height: 60px;
 }
@@ -88,9 +87,15 @@
   gap: 10px;
 }
 
+.actions :global(button) {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
 .help {
-  position: absolute;
-  z-index: 90;
+  position: fixed;
+  z-index: 1100;
   top: 91px;
   right: 31px;
   width: 318px;
@@ -117,10 +122,6 @@
   .bar {
     height: 82px;
     padding: 18px 22px 0;
-  }
-
-  .bar:not(.welcome) .importButton {
-    left: 0;
   }
 
   .importButton {

@@ -22,6 +22,10 @@
   user-select: none;
 }
 
+:global(html[data-theme='dark']) .image {
+  filter: brightness(4.2) saturate(0.76);
+}
+
 .sidebar {
   width: 137px;
   height: 44px;

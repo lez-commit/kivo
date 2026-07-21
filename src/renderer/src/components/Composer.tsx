@@ -1,5 +1,5 @@
 import { ArrowUp, Check, ChevronDown, CircleAlert, CircleStop, Database, Paperclip, Plus, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { RunMode } from '@shared/types'
 import clsx from '../lib/clsx'
 import { useAppStore } from '../store/appStore'
@@ -12,6 +12,25 @@ const modeOptions: Array<{ value: RunMode; label: string; description: string }>
   { value: 'knowledge', label: '资料问答', description: '基于所选知识库回答' },
   { value: 'tools', label: '工具模式', description: '按需调用已启用工具' }
 ]
+
+const handlePopupNavigation = (
+  event: React.KeyboardEvent<HTMLElement>,
+  itemSelector: string
+): void => {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(`${itemSelector}:not(:disabled)`)
+  )
+  if (items.length === 0) return
+
+  event.preventDefault()
+  const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement)
+  let nextIndex = 0
+  if (event.key === 'End') nextIndex = items.length - 1
+  if (event.key === 'ArrowDown') nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length
+  if (event.key === 'ArrowUp') nextIndex = activeIndex < 0 ? items.length - 1 : (activeIndex - 1 + items.length) % items.length
+  items[nextIndex]?.focus()
+}
 
 interface ComposerProps {
   value: string
@@ -33,6 +52,12 @@ export function Composer({
   const [modeOpen, setModeOpen] = useState(false)
   const [knowledgeOpen, setKnowledgeOpen] = useState(false)
   const knowledgeHintId = useId()
+  const knowledgeMenuId = useId()
+  const modeMenuId = useId()
+  const knowledgeButtonRef = useRef<HTMLButtonElement>(null)
+  const modeButtonRef = useRef<HTMLButtonElement>(null)
+  const knowledgeMenuRef = useRef<HTMLDivElement>(null)
+  const modeMenuRef = useRef<HTMLDivElement>(null)
   const activeSessionId = useAppStore((state) => state.activeSessionId)
   const session = useAppStore((state) => state.sessions.find((item) => item.id === state.activeSessionId))
   const preferredMode = useAppStore((state) => state.preferredMode)
@@ -55,6 +80,40 @@ export function Composer({
   const missingKnowledge = requiresKnowledge && !selectedKnowledge
   const canSend = Boolean(value.trim()) && !isSending && !missingKnowledge
 
+  useEffect(() => {
+    if (!knowledgeOpen) return
+    const currentOption = knowledgeMenuRef.current?.querySelector<HTMLButtonElement>(
+      '[role="option"][aria-selected="true"]'
+    )
+    const firstOption = knowledgeMenuRef.current?.querySelector<HTMLButtonElement>('[role="option"]')
+    ;(currentOption ?? firstOption)?.focus()
+  }, [knowledgeOpen])
+
+  useEffect(() => {
+    if (!modeOpen) return
+    const currentOption = modeMenuRef.current?.querySelector<HTMLButtonElement>(
+      '[role="menuitemradio"][aria-checked="true"]'
+    )
+    const firstOption = modeMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')
+    ;(currentOption ?? firstOption)?.focus()
+  }, [modeOpen])
+
+  const restoreTriggerFocus = (trigger: HTMLButtonElement | null): void => {
+    window.setTimeout(() => trigger?.focus())
+  }
+
+  const selectKnowledge = (id?: string): void => {
+    void setKnowledgeBase(id)
+    setKnowledgeOpen(false)
+    restoreTriggerFocus(knowledgeButtonRef.current)
+  }
+
+  const selectMode = (nextMode: RunMode): void => {
+    void setRunMode(nextMode)
+    setModeOpen(false)
+    restoreTriggerFocus(modeButtonRef.current)
+  }
+
   const handleKnowledgeRequiredAction = (): void => {
     if (variant !== 'welcome' && knowledgeBases.length > 0) {
       setModeOpen(false)
@@ -71,8 +130,23 @@ export function Composer({
     }
   }
 
+  const handleComposerKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
+    if (event.key !== 'Escape') return
+    const focusTarget = knowledgeOpen ? knowledgeButtonRef.current : modeOpen ? modeButtonRef.current : null
+    if (!focusTarget) return
+    event.preventDefault()
+    event.stopPropagation()
+    setKnowledgeOpen(false)
+    setModeOpen(false)
+    restoreTriggerFocus(focusTarget)
+  }
+
   return (
-    <section className={clsx(styles.composer, styles[variant], className)} aria-label="消息输入区">
+    <section
+      className={clsx(styles.composer, styles[variant], className)}
+      aria-label="消息输入区"
+      onKeyDown={handleComposerKeyDown}
+    >
       <textarea
         autoFocus={autoFocus}
         value={value}
@@ -110,22 +184,34 @@ export function Composer({
             <div className={styles.popoverWrap}>
               <button
                 type="button"
+                ref={knowledgeButtonRef}
                 className={styles.knowledgeButton}
-                onClick={() => setKnowledgeOpen((open) => !open)}
+                onClick={() => {
+                  setModeOpen(false)
+                  setKnowledgeOpen((open) => !open)
+                }}
                 aria-haspopup="listbox"
                 aria-expanded={knowledgeOpen}
+                aria-controls={knowledgeOpen ? knowledgeMenuId : undefined}
               >
                 <Database aria-hidden="true" />
                 <span>知识库：{selectedKnowledge?.name ?? '未选择'}</span>
               </button>
               {knowledgeOpen && (
-                <div className={styles.knowledgeMenu} role="listbox" aria-label="选择知识库">
-                  <button type="button" role="option" aria-selected={!selectedKnowledge} onClick={() => { setKnowledgeBase(undefined); setKnowledgeOpen(false) }}>
+                <div
+                  id={knowledgeMenuId}
+                  ref={knowledgeMenuRef}
+                  className={styles.knowledgeMenu}
+                  role="listbox"
+                  aria-label="选择知识库"
+                  onKeyDown={(event) => handlePopupNavigation(event, '[role="option"]')}
+                >
+                  <button type="button" role="option" aria-selected={!selectedKnowledge} onClick={() => selectKnowledge()}>
                     <span>不使用知识库</span>
                     {!selectedKnowledge && <Check aria-hidden="true" />}
                   </button>
                   {knowledgeBases.map((base) => (
-                    <button key={base.id} type="button" role="option" aria-selected={base.id === selectedKnowledge?.id} onClick={() => { setKnowledgeBase(base.id); setKnowledgeOpen(false) }}>
+                    <button key={base.id} type="button" role="option" aria-selected={base.id === selectedKnowledge?.id} onClick={() => selectKnowledge(base.id)}>
                       <span>{base.name}</span>
                       {base.id === selectedKnowledge?.id && <Check aria-hidden="true" />}
                     </button>
@@ -150,23 +236,35 @@ export function Composer({
           <div className={styles.popoverWrap}>
             <button
               type="button"
+              ref={modeButtonRef}
               className={styles.modeButton}
-              onClick={() => setModeOpen((open) => !open)}
+              onClick={() => {
+                setKnowledgeOpen(false)
+                setModeOpen((open) => !open)
+              }}
               aria-haspopup="menu"
               aria-expanded={modeOpen}
+              aria-controls={modeOpen ? modeMenuId : undefined}
             >
               <span>{selectedMode.label}</span>
               <ChevronDown aria-hidden="true" />
             </button>
             {modeOpen && (
-              <div className={styles.modeMenu} role="menu">
+              <div
+                id={modeMenuId}
+                ref={modeMenuRef}
+                className={styles.modeMenu}
+                role="menu"
+                aria-label="选择运行模式"
+                onKeyDown={(event) => handlePopupNavigation(event, '[role="menuitemradio"]')}
+              >
                 {modeOptions.map((option) => (
                   <button
                     type="button"
                     role="menuitemradio"
                     aria-checked={mode === option.value}
                     key={option.value}
-                    onClick={() => { setRunMode(option.value); setModeOpen(false) }}
+                    onClick={() => selectMode(option.value)}
                   >
                     <span>
                       <strong>{option.label}</strong>

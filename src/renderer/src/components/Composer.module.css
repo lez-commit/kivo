@@ -22,15 +22,19 @@
 }
 
 .workbench {
-  min-height: 196px;
+  width: min(100%, clamp(900px, 64vw, 1070px));
+  min-height: 174px;
 }
 
 .workbench .input {
-  min-height: 104px;
+  min-height: 92px;
+  padding: 24px 28px 6px;
+  font-size: 17px;
 }
 
 .compact {
-  min-height: 128px;
+  width: min(100%, 900px);
+  min-height: 116px;
   border-radius: 18px;
 }
 
@@ -58,9 +62,9 @@
 }
 
 .compact .input {
-  min-height: 66px;
-  padding: 18px 23px 4px;
-  font-size: 16px;
+  min-height: 60px;
+  padding: 16px 21px 4px;
+  font-size: 15px;
 }
 
 .input::placeholder {
@@ -69,6 +73,7 @@
 }
 
 .input:focus-visible {
+  outline: none;
   box-shadow: none;
 }
 
@@ -124,13 +129,18 @@
   padding: 8px 24px 18px 26px;
 }
 
+.workbench .controls {
+  min-height: 72px;
+  padding: 6px 20px 14px 22px;
+}
+
 .welcome .controls {
   padding: 8px 35px 29px 31px;
 }
 
 .compact .controls {
-  min-height: 58px;
-  padding: 5px 14px 12px 14px;
+  min-height: 54px;
+  padding: 4px 12px 10px;
 }
 
 .welcome .knowledgeRequired {
@@ -170,6 +180,16 @@
   transition: background 150ms ease, border-color 150ms ease;
 }
 
+.knowledgeButton {
+  max-width: min(310px, 34vw);
+}
+
+.knowledgeButton span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .knowledgeButton:hover,
 .modeButton:hover {
   border-color: var(--border-strong);
@@ -179,7 +199,7 @@
 .knowledgeButton svg {
   width: 20px;
   height: 20px;
-  color: #1d3566;
+  color: var(--primary);
 }
 
 .modeButton {
@@ -194,12 +214,36 @@
 
 .compact .knowledgeButton,
 .compact .modeButton {
-  height: 44px;
+  height: 40px;
   font-size: 14px;
 }
 
 .compact .modeButton {
-  min-width: 130px;
+  min-width: 122px;
+}
+
+.workbench .knowledgeButton,
+.workbench .modeButton {
+  height: 46px;
+  font-size: 14px;
+}
+
+.workbench .modeButton {
+  min-width: 138px;
+}
+
+.workbench .controls :global(button[aria-label='导入资料']),
+.workbench .controls :global(button[aria-label='发送']),
+.workbench .controls :global(button[aria-label='停止生成']) {
+  width: 52px;
+  height: 52px;
+}
+
+.compact .controls :global(button[aria-label='导入资料']),
+.compact .controls :global(button[aria-label='发送']),
+.compact .controls :global(button[aria-label='停止生成']) {
+  width: 42px;
+  height: 42px;
 }
 
 .knowledgeMenu,
@@ -326,11 +370,23 @@
   }
 
   .workbench {
-    min-height: 154px;
+    min-height: 144px;
   }
 
   .workbench .input {
-    min-height: 88px;
+    min-height: 78px;
+  }
+
+  .workbench .controls {
+    min-height: 62px;
+    padding: 4px 16px 11px 18px;
+  }
+
+  .workbench .controls :global(button[aria-label='导入资料']),
+  .workbench .controls :global(button[aria-label='发送']),
+  .workbench .controls :global(button[aria-label='停止生成']) {
+    width: 46px;
+    height: 46px;
   }
 
   .welcome .input,
@@ -346,9 +402,9 @@
     padding: 4px 18px 13px;
   }
 
-  .controls :global(button[aria-label='导入资料']),
-  .controls :global(button[aria-label='发送']),
-  .controls :global(button[aria-label='停止生成']) {
+  .welcome .controls :global(button[aria-label='导入资料']),
+  .welcome .controls :global(button[aria-label='发送']),
+  .welcome .controls :global(button[aria-label='停止生成']) {
     width: 48px;
     height: 48px;
   }
@@ -362,11 +418,5 @@
 @media (max-width: 900px) {
   .knowledgeButton {
     max-width: 190px;
-    overflow: hidden;
-  }
-
-  .knowledgeButton span {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }

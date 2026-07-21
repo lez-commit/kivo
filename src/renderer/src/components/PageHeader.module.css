@@ -1,11 +1,33 @@
 .header {
   display: flex;
   align-items: center;
-  gap: 13px;
   min-height: 92px;
   padding: 19px 34px;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
+}
+
+.sidebarToggleSlot {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 0;
+  margin-right: 0;
+  opacity: 0;
+  transition:
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease;
+}
+
+.sidebarToggleSlotVisible {
+  width: calc(32px + var(--window-controls-inline-offset));
+  margin-right: 13px;
+  opacity: 1;
+}
+
+.sidebarToggleSlot :global(button[aria-label='展开侧边栏']) {
+  margin-left: var(--window-controls-inline-offset);
 }
 
 .header > div:first-of-type {

@@ -1,105 +1,107 @@
-# Kivo / DeskMind Design QA
+# Kivo Sidebar And Workbench Design QA
 
 ## Comparison Target
 
-- Source visual truth, welcome state: `screenshots/reference-welcome.png`
-- Source visual truth, workbench empty state: `screenshots/reference-workbench.png`
-- Current welcome implementation: `screenshots/qa-welcome-current.png`
-- Current workbench implementation: `screenshots/qa-workbench-current.png`
-- Responsive workbench implementation: `screenshots/qa-workbench-1280x720-current.png`
-- Conversation scroll verification: `screenshots/qa-conversation-scroll-bottom.png`
-- Primary comparison viewport: `1672 x 941`, light theme, welcome and workbench empty states.
-- Responsive viewport: `1280 x 720`, light theme, workbench empty and formal conversation states.
-- Short-height regression viewports: `872 x 620` and `1024 x 640`, light theme, expanded sidebar with at least six sessions.
+- Kimi layout reference: `screenshots/reference-kimi-home-1280x720.png`
+- User-reported broken collapse state: `screenshots/reference-sidebar-collapse-problem.png`
+- Kivo expanded workbench: `screenshots/qa-sidebar-expanded-1280x720.png`
+- Kivo collapsed workbench: `screenshots/qa-sidebar-collapsed-1280x720.png`
+- Responsive workbench: `screenshots/qa-workbench-1366x900.png` and `screenshots/qa-workbench-1440x900.png`
+- Keyboard tooltip state: `screenshots/qa-tooltip-keyboard-1440x900.png`
+- Dark welcome state: `screenshots/qa-welcome-dark-1440x900.png`
+- Collapsed first-level page: `screenshots/qa-knowledge-collapsed-1440x900.png`
+- Final conversation scroll state: `screenshots/qa-conversation-scroll-layout-final.png`
+- Primary viewport: `1280 x 720`, light theme, expanded and collapsed empty-workbench states.
+- Additional viewports: `1366 x 900` and `1440 x 900`, light theme; `1440 x 900`, dark theme.
+
+Kimi redirected to its public home surface in the available browser session, so the comparator evidence covers its composer density, centered content column, compact controls, and fully hidden collapsed sidebar. It does not claim access to the signed-in conversation represented by the supplied chat URL.
 
 ## Full-View Comparison Evidence
 
-- `screenshots/compare-welcome-pass3.png` places the reference and rendered welcome page side by side.
-- `screenshots/compare-workbench-pass3.png` places the reference and rendered workbench side by side.
-- The current exact-size captures were re-opened after the final code changes. Later changes affect conversation scrolling, Skill validation, security tests, and packaging, not the welcome/workbench composition represented by pass 3.
-- The `1280 x 720` DOM check reported `scrollWidth=1280`, `scrollHeight=720`, with no element outside the viewport.
+The Kimi reference and both Kivo sidebar states were opened together in one comparison input at the same `1280 x 720` viewport. The comparison confirmed:
 
-## Focused Comparison Evidence
+- Kivo now follows Kimi's fully hidden collapsed-sidebar pattern instead of keeping a narrow icon rail.
+- The collapsed content column re-centers naturally and no longer depends on fixed horizontal translations.
+- The Kivo composer, shortcuts, and top controls keep the product's existing brand hierarchy while using a tighter Kimi-like density.
+- The expanded sidebar remains intentionally product-specific because Kivo needs recent sessions plus five first-level feature entries that do not exist in the public Kimi home state.
 
-Separate crops were not needed because the source and implementation images were inspected at their original `1672 x 941` resolution and the relevant details remained readable. Focused checks covered:
+## Focused Region Comparison Evidence
 
-- Shared raster Logo: same `src/renderer/public/brand/kivo-logo.png` asset in welcome, sidebar, and workbench; scale, transparency, blue/navy treatment, and clear space match the reference.
-- Composer: outer bounds, border, radius, input baseline, attachment control, mode selector, send control, and workbench dot pattern.
-- Workbench sidebar: 332 px major-region proportion, brand lockup, recent-session density, dividers, navigation rhythm, and user row.
-- Skill row: five stable equal tracks, icon scale, title hierarchy, two-line supporting copy, and arrow alignment.
-- Typography: system/PingFang-compatible stack, regular and semibold weights, zero letter spacing, line height, wrapping, and muted-text hierarchy.
-- Colors and tokens: near-white canvas, cool gray borders/text, navy foreground, bright blue actions, subtle shadows, and green connection indicator.
+- `screenshots/reference-sidebar-collapse-problem.png` versus `screenshots/qa-sidebar-collapsed-1280x720.png`: the clipped Logo, oversized blue new-chat rail, duplicated tooltip, and crowded navigation track are gone; only a 32 px expand control remains at the top left.
+- `screenshots/qa-tooltip-keyboard-1440x900.png`: the Portal tooltip remains visible for keyboard focus, stays inside the viewport, and is paired with a clear focus outline.
+- `screenshots/qa-workbench-1366x900.png` and `screenshots/qa-workbench-1440x900.png`: all five shortcut cards remain inside the content column; the longest title wraps at 1366 px and fits on one line at 1440 px.
+- `screenshots/qa-welcome-dark-1440x900.png`: the same raster Logo asset is reused in dark mode with a theme-only readability filter; no alternate Logo asset or screenshot background was introduced.
+- `screenshots/qa-knowledge-collapsed-1440x900.png`: the first-level page header keeps a stable expand-control slot and the content remains usable with the sidebar hidden.
+- `screenshots/qa-conversation-scroll-layout-final.png`: after the `ResizeObserver` correction, the long-conversation viewport reaches a measured `0` px distance from the bottom while preserving the user's position after a deliberate upward scroll.
 
 ## Findings
 
-No actionable P0, P1, or P2 visual differences remain.
+No actionable P0, P1, or P2 visual differences remain for the requested sidebar, workbench, responsive, tooltip, and theme scope.
 
-- [P3] Dynamic recent-session copy differs from the static reference data.
-  - Location: workbench sidebar.
-  - Evidence: the current browser profile contains real local test sessions while the reference uses illustrative RAG/LangChain sessions.
-  - Classification: expected dynamic content; spacing, truncation, and time alignment remain consistent.
-- [P3] Footer copy intentionally follows the latest product requirement.
-  - Location: welcome/workbench/conversation footer.
-  - Evidence: implementation uses `资料索引保存在本机 · 工具执行前需要确认`; the older visual says `资料保存在本机`.
-  - Classification: accepted prompt override, not design drift.
-- [P3] A few Lucide glyph contours differ subtly from the reference icon source.
-  - Location: navigation and shortcut icons.
-  - Classification: accepted because the implementation consistently uses the requested Lucide icon family and preserves size, alignment, and meaning.
+- [P3] Kivo intentionally has more product controls above and below the composer than Kimi's public home surface.
+  - Classification: expected product difference; Kivo retains import, knowledge-base mode, tools, shortcuts, and local-security copy required by its MVP.
+- [P3] The automated 1280 px expanded screenshot shows a focus-visible outline on the theme control after keyboard-style browser activation.
+  - Classification: expected accessibility state. Ordinary pointer interaction does not need this state to persist, and the collapsed-state handoff screenshot is focus-neutral.
+- [P3] Lucide glyph contours differ from Kimi's proprietary icon set.
+  - Classification: accepted because Kivo consistently uses the requested Lucide family and preserves meaning, target size, and alignment.
 
 ## Interaction And Accessibility Checks
 
-- Welcome-to-workbench transition works without sending a message.
-- Knowledge Base, Skills, Artifacts, Tools, and Settings each render a usable page rather than an empty shell.
-- Sidebar collapse and expand both work at `1280 x 720` without horizontal overflow.
-- At `872 x 620`, `1024 x 640`, `1280 x 720`, and `1672 x 941`, the recent-session list scrolls internally while all five first-level navigation items and the user row remain visible. The measured gap between the recent section and navigation is `14px` in the short-height layout and `29px` in the reference-height layout.
-- Expanding all conversations at `872 x 620` keeps the navigation fixed: the session list reports `scrollHeight=342` and `clientHeight=69` with no overlap.
-- Existing multi-turn conversation opens at the real scroll maximum. After the final fix, measured distance from bottom is `1px` after rounding rather than the earlier `24px` padding offset.
-- Streaming unit coverage verifies immediate scroll-follow during token updates and exactly one smooth scroll when generation completes.
-- Keyboard-focus styles, labels/tooltips, disabled send state, reduced-motion handling, and semantic form labels are present.
-- Browser console review found only timestamped errors from the pre-fix ConversationPage infinite-update run; no new errors appeared during the current reload and navigation pass.
+- Expanded and collapsed sidebar states were exercised through the rendered browser UI at `1280 x 720` and `1440 x 900`.
+- The sidebar keeps one stable DOM tree; only its width, opacity, transform, and interaction state change during collapse.
+- The collapsed sidebar is inert and `aria-hidden`; the standalone expand button exposes `aria-expanded` and a visible keyboard tooltip.
+- Recent conversations are the only scrollable sidebar region; the Logo, feature navigation, and user entry remain fixed.
+- Session and user menus close on Escape and restore focus to their trigger.
+- Session menus render through a fixed Portal so the final visible conversation cannot clip rename/delete actions; menu and Composer popovers support Arrow keys, Home, End, Escape, and trigger-focus restoration.
+- Composer knowledge-base and mode popovers are mutually exclusive, focus the current option when opened, and restore focus after choosing or dismissing an option.
+- The TopBar help dialog renders above tooltips, focuses its close action on open, and restores the help trigger after Escape.
+- Packaged Electron on macOS applies a 64 px title-bar safe offset to standalone left controls; the localhost web preview keeps the original Kimi-like alignment.
+- Knowledge Base navigation was opened and verified in both expanded and collapsed layouts.
+- Light and dark themes were switched through the rendered UI. The welcome background, workbench surfaces, shared Logo, text, controls, and cards all remained readable.
+- Browser console review after the final navigation pass returned no warnings or errors.
+- Long-conversation layout growth is observed with `ResizeObserver`: bottom-follow is corrected to a measured `0` px distance when the user is already near the end, while a deliberate upward scroll is not forced back down.
+- `prefers-reduced-motion` remains supported by the existing global motion rules and component tests.
 
 ## Comparison History
 
-### Iteration 1
+### Iteration 1: Collapse Structure
 
-- Earlier P1: workbench shortcut cards were too narrow, causing denser wrapping and a different scan rhythm from the reference.
-- Earlier P2: several compact controls and icon states had weaker contrast or different sizing than the reference.
-- Fixes: stabilized grid tracks and card dimensions, tightened type scale and spacing, aligned control sizes, and normalized icon/button states.
-- Evidence: `screenshots/compare-workbench-initial.png` compared with `screenshots/workbench-1672x941-pass2.png`.
+- Earlier P1: collapse replaced the expanded sidebar with a second compact component tree, causing controls to jump, the Logo to clip, and a large new-chat button to dominate the rail.
+- Fix: retained one sidebar DOM tree, made only the session list scroll, and animated the shell with a shared cubic-bezier transition.
+- Post-fix evidence: `screenshots/qa-sidebar-expanded-1280x720.png` and `screenshots/qa-sidebar-collapsed-1280x720.png`.
 
-### Iteration 2
+### Iteration 2: Kimi Pattern And Control Density
 
-- Earlier P2: the sidebar collapse control and a few edge alignments still drifted from the framed reference control.
-- Earlier P2: responsive evidence at the required minimum viewport was missing.
-- Fixes: matched the collapse control surface and alignment, refined sidebar/workbench spacing, and added the `1280 x 720` responsive pass.
-- Evidence: `screenshots/welcome-1672x941-pass2.png`, `screenshots/workbench-1672x941-pass2.png`, and `screenshots/workbench-1280x720.png`.
+- Earlier P1: the first compact redesign still kept a 78 px icon rail, while the observed Kimi state hides the sidebar completely.
+- Fix: collapsed width and flex-basis now reach zero; a separate 32 px expand control remains in the page corner. New-chat, sessions, navigation, and user controls were reduced to a more consistent density.
+- Post-fix evidence: `screenshots/reference-kimi-home-1280x720.png` and `screenshots/qa-sidebar-collapsed-1280x720.png`.
 
-### Iteration 3 And Final Recheck
+### Iteration 3: Tooltips, Focus, And Responsive Layout
 
-- Pass 3 found no remaining P0/P1/P2 mismatch in welcome or workbench.
-- The final recheck captured exact `1672 x 941` images after current changes and verified every first-level navigation page.
-- The conversation follow-up fixed a residual bottom-padding offset and rechecked the actual scroll container at `1280 x 720`.
-- Evidence: `screenshots/compare-welcome-pass3.png`, `screenshots/compare-workbench-pass3.png`, `screenshots/qa-welcome-current.png`, `screenshots/qa-workbench-current.png`, `screenshots/qa-workbench-1280x720-current.png`, and `screenshots/qa-conversation-scroll-bottom.png`.
+- Earlier P2: native `title` and a CSS pseudo-tooltip appeared together; keyboard users lacked a reliable visible tooltip after the duplicate was removed.
+- Earlier P2: fixed shortcut-card tracks overflowed at common 1366/1440 widths, and conditional page-header controls could make titles jump.
+- Fix: added a single Portal tooltip for pointer and keyboard focus, used five flexible grid tracks, reserved an animated header control slot, and restored Escape focus for menus.
+- Post-fix evidence: `screenshots/qa-tooltip-keyboard-1440x900.png`, `screenshots/qa-workbench-1366x900.png`, and `screenshots/qa-workbench-1440x900.png`.
 
-### Iteration 4 Short-Height Sidebar Recheck
+### Iteration 4: Final Theme And Copy Fit Recheck
 
-- Earlier P1: at a roughly `927 x 653` CSS viewport, the recent-session section shrank but its children did not, causing the all-conversations control and the first navigation item to overlap by `58.8px`.
-- Fix: made the recent-session section a shrinkable column, moved overflow to the session list, and kept the brand, new-chat, navigation, and user regions from shrinking.
-- Final browser measurements show a `14px` gap at the original short-height viewport and internal list scrolling in both collapsed and expanded conversation-list states.
+- Earlier P2: the navy Logo wordmark was nearly invisible on the dark canvas.
+- Earlier P2: the longest shortcut title was ellipsized at 1366/1440 widths.
+- Fix: applied a dark-theme readability filter to the same shared Logo asset and allowed the large-card title to wrap with a smaller optical size.
+- Post-fix evidence: `screenshots/qa-welcome-dark-1440x900.png`, `screenshots/qa-workbench-1366x900.png`, and `screenshots/qa-workbench-1440x900.png`.
 
-## Implementation Checklist
+### Iteration 5: Conversation Bottom-Follow Recheck
 
-- [x] Match welcome and workbench composition at the reference viewport.
-- [x] Use one shared Logo asset and component across states.
-- [x] Preserve the three required page states and welcome-only motion.
-- [x] Keep all core controls interactive and keyboard-addressable.
-- [x] Verify first-level pages and sidebar collapse.
-- [x] Verify `1280 x 720` without overlap or overflow.
-- [x] Verify short-height sidebar scrolling at `872 x 620` and `1024 x 640`.
-- [x] Verify formal conversation auto-scroll at the true bottom.
+- Earlier P2: asynchronous message layout growth could leave a long conversation approximately 55 px above its true bottom after the initial scroll.
+- Fix: observed scroll-content resizing and scheduled a final bottom correction only when the viewport was already near the end; deliberate upward scrolling remains under user control.
+- Post-fix evidence: `screenshots/qa-conversation-scroll-layout-final.png`, with a measured final distance from bottom of `0` px.
 
-## Follow-Up Polish
+## Verification
 
-- Replace the default Electron application icon when a final `.icns`/`.ico` brand package is available.
+- `pnpm verify`: passed.
+- TypeScript: passed for main/preload and renderer configurations.
+- Vitest: 20 files, 94 tests passed.
+- Electron Vite production build: passed for main, preload, and renderer.
+- `git diff --check`: passed.
 
 final result: passed

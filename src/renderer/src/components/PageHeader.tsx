@@ -1,6 +1,6 @@
-import { PanelLeft } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
-import { IconButton } from './IconButton'
+import clsx from '../lib/clsx'
+import { SidebarExpandButton } from './SidebarExpandButton'
 import styles from './PageHeader.module.css'
 
 interface PageHeaderProps {
@@ -11,11 +11,12 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps): React.JSX.Element {
   const collapsed = useAppStore((state) => state.sidebarCollapsed)
-  const toggleSidebar = useAppStore((state) => state.toggleSidebar)
 
   return (
     <header className={styles.header}>
-      {collapsed && <IconButton icon={PanelLeft} label="展开侧边栏" size="small" tone="ghost" onClick={toggleSidebar} />}
+      <span className={clsx(styles.sidebarToggleSlot, collapsed && styles.sidebarToggleSlotVisible)}>
+        {collapsed && <SidebarExpandButton />}
+      </span>
       <div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
