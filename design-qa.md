@@ -10,6 +10,7 @@
 - Conversation scroll verification: `screenshots/qa-conversation-scroll-bottom.png`
 - Primary comparison viewport: `1672 x 941`, light theme, welcome and workbench empty states.
 - Responsive viewport: `1280 x 720`, light theme, workbench empty and formal conversation states.
+- Short-height regression viewports: `872 x 620` and `1024 x 640`, light theme, expanded sidebar with at least six sessions.
 
 ## Full-View Comparison Evidence
 
@@ -50,6 +51,8 @@ No actionable P0, P1, or P2 visual differences remain.
 - Welcome-to-workbench transition works without sending a message.
 - Knowledge Base, Skills, Artifacts, Tools, and Settings each render a usable page rather than an empty shell.
 - Sidebar collapse and expand both work at `1280 x 720` without horizontal overflow.
+- At `872 x 620`, `1024 x 640`, `1280 x 720`, and `1672 x 941`, the recent-session list scrolls internally while all five first-level navigation items and the user row remain visible. The measured gap between the recent section and navigation is `14px` in the short-height layout and `29px` in the reference-height layout.
+- Expanding all conversations at `872 x 620` keeps the navigation fixed: the session list reports `scrollHeight=342` and `clientHeight=69` with no overlap.
 - Existing multi-turn conversation opens at the real scroll maximum. After the final fix, measured distance from bottom is `1px` after rounding rather than the earlier `24px` padding offset.
 - Streaming unit coverage verifies immediate scroll-follow during token updates and exactly one smooth scroll when generation completes.
 - Keyboard-focus styles, labels/tooltips, disabled send state, reduced-motion handling, and semantic form labels are present.
@@ -78,6 +81,12 @@ No actionable P0, P1, or P2 visual differences remain.
 - The conversation follow-up fixed a residual bottom-padding offset and rechecked the actual scroll container at `1280 x 720`.
 - Evidence: `screenshots/compare-welcome-pass3.png`, `screenshots/compare-workbench-pass3.png`, `screenshots/qa-welcome-current.png`, `screenshots/qa-workbench-current.png`, `screenshots/qa-workbench-1280x720-current.png`, and `screenshots/qa-conversation-scroll-bottom.png`.
 
+### Iteration 4 Short-Height Sidebar Recheck
+
+- Earlier P1: at a roughly `927 x 653` CSS viewport, the recent-session section shrank but its children did not, causing the all-conversations control and the first navigation item to overlap by `58.8px`.
+- Fix: made the recent-session section a shrinkable column, moved overflow to the session list, and kept the brand, new-chat, navigation, and user regions from shrinking.
+- Final browser measurements show a `14px` gap at the original short-height viewport and internal list scrolling in both collapsed and expanded conversation-list states.
+
 ## Implementation Checklist
 
 - [x] Match welcome and workbench composition at the reference viewport.
@@ -86,6 +95,7 @@ No actionable P0, P1, or P2 visual differences remain.
 - [x] Keep all core controls interactive and keyboard-addressable.
 - [x] Verify first-level pages and sidebar collapse.
 - [x] Verify `1280 x 720` without overlap or overflow.
+- [x] Verify short-height sidebar scrolling at `872 x 620` and `1024 x 640`.
 - [x] Verify formal conversation auto-scroll at the true bottom.
 
 ## Follow-Up Polish

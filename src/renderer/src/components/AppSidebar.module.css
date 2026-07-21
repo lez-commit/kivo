@@ -9,6 +9,8 @@
   padding: 31px 25px 0;
   border-right: 1px solid var(--border);
   background: var(--sidebar);
+  overflow-x: hidden;
+  overflow-y: auto;
   transition: width 220ms ease, flex-basis 220ms ease, padding 220ms ease;
 }
 
@@ -22,6 +24,7 @@
 
 .brandRow {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   min-height: 48px;
@@ -29,6 +32,7 @@
 
 .newChat {
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: 28px 1fr auto;
   align-items: center;
   width: 100%;
@@ -66,11 +70,16 @@
 }
 
 .recent {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
   min-height: 0;
   margin-top: 38px;
+  overflow: hidden;
 }
 
 .recent h2 {
+  flex-shrink: 0;
   margin: 0 5px 12px;
   color: var(--text-secondary);
   font-size: 14px;
@@ -79,9 +88,12 @@
 
 .sessionList {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
   max-height: min(260px, 28vh);
-  overflow: visible auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .sessionRow {
@@ -215,6 +227,7 @@
 
 .allChats {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   width: 100%;
@@ -232,6 +245,7 @@
 
 .navigation {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 3px;
   margin-top: 29px;
@@ -266,6 +280,7 @@
 
 .userArea {
   position: relative;
+  flex-shrink: 0;
   margin-top: auto;
   padding: 28px 0 39px;
   border-top: 1px solid var(--border);
