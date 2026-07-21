@@ -1,0 +1,13 @@
+node_modules/
+.npm-cache/
+out/
+release/
+dist/
+coverage/
+.vite/
+.DS_Store
+*.log
+*.local
+data/
+user-data/
+tmp/
