@@ -10,7 +10,7 @@ interface BrandLogoProps {
 export function BrandLogo({ size = 'workbench', animate = false, onClick }: BrandLogoProps): React.JSX.Element {
   const content = (
     <span className={clsx(styles.frame, styles[size], animate && styles.animate)}>
-      <img src="/brand/kivo-logo.png" alt="Kivo" className={styles.image} draggable={false} />
+      <img src="./brand/kivo-logo.png" alt="Kivo" className={styles.image} draggable={false} />
       {animate && <span className={styles.highlight} aria-hidden="true" />}
     </span>
   )
