@@ -41,6 +41,13 @@ pnpm dev:web
 
 `dev:web` 使用浏览器内的 Mock Bridge 和 `localStorage`，适合快速检查布局与交互；文件选择、系统安全存储、本地 MCP 和 Electron 数据目录只能在 `pnpm dev` 中验证。
 
+## 资源使用策略
+
+- macOS 关闭最后一个 Kivo 窗口时会退出应用并释放主进程、GPU、网络和 MCP 资源。
+- 内置 MCP Server 不在首页启动；首次进入工具页、运行工具模式或实际调用工具时才连接。
+- LangChain、真实 Chat/Embedding Provider、网页解析和文本切分均按需加载；无 Key 演示模式与首页不会预加载这些模块。
+- Conversation、知识库、设置、快捷任务、成果库和工具页使用路由级代码拆分，首屏只加载工作台必要代码。
+
 ## 验证与构建
 
 ```bash
@@ -86,10 +93,12 @@ pnpm pack:win
 
 2026-07-21 至 2026-07-22 在 Apple Silicon macOS 上完成：
 
-- `pnpm verify` 通过：TypeScript 类型检查成功，Vitest 20 个测试文件、94 项测试全部成功，Electron Vite 生产构建成功生成 Renderer、主进程和 preload。
+- `pnpm verify` 通过：TypeScript 类型检查成功，Vitest 24 个测试文件、111 项测试全部成功，Electron Vite 生产构建成功生成 Renderer、主进程和 preload。
 - 长对话滚动 QA 通过：使用 `ResizeObserver` 修复消息布局增高后的底部跟随，最终测得底部距离为 `0`；用户主动向上滚动时不会被强制拉回。证据见 [`screenshots/qa-conversation-scroll-layout-final.png`](screenshots/qa-conversation-scroll-layout-final.png)。
-- `pnpm pack:mac` 通过，生成 `release/mac-arm64/Kivo.app`。
-- 打包应用使用 `/tmp` 下的隔离用户目录启动并保持运行，确认主进程、沙箱 Renderer 和内置 MCP 子进程都已运行，随后正常退出；没有复用或修改开发环境数据。
+- `pnpm pack:mac` 通过，生成 `release/mac-arm64/Kivo.app`；当前目录包约 299 MB，`app.asar` 约 51.1 MB。
+- 打包应用使用隔离用户目录验证启动；首页空闲时不会创建 MCP 子进程，进入工具能力后才按需连接，关闭最后窗口后应用退出。
+- Renderer 首屏 JavaScript 从约 1.11 MB 降至约 677 KB；Markdown 与六个功能页面拆为本地按需 Chunk。
+- 本机一次冷启动采样中，首页四个 Electron 进程的物理 footprint 合计约 268 MB；进入工具页后按需 MCP 子进程约 32 MB。关闭最后窗口后复查无 Kivo 遗留进程。该数值会随 macOS、窗口尺寸和 GPU 缓冲波动。
 - Windows x64 NSIS 配置已完成静态校验，但未在 Windows 上构建、安装或卸载验证。
 
 `out/` 和 `release/` 都在 `.gitignore` 中，构建与打包产物不会进入 Git。

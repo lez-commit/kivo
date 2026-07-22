@@ -97,7 +97,7 @@ describe('Electron renderer isolation', () => {
       knowledge: ['create', 'importFiles', 'importUrl', 'onProgress', 'remove', 'rename'],
       sessions: ['create', 'remove', 'rename', 'setContext'],
       settings: ['get', 'save', 'saveApiKey', 'testConnection'],
-      tools: ['confirm', 'getState', 'reconnect', 'setEnabled']
+      tools: ['confirm', 'connect', 'getState', 'reconnect', 'setEnabled']
     }
     expect(Object.keys(exposedApi).sort()).toEqual(Object.keys(allowedApi).sort())
     for (const [namespace, methods] of Object.entries(allowedApi)) {

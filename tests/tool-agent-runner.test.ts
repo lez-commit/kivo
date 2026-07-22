@@ -10,6 +10,25 @@ async function collect(stream: AsyncIterable<string>): Promise<string> {
 }
 
 describe('LangChainToolAgentRunner offline behavior', () => {
+  it('does not start a lazy tool connection when the request is already stopped', async () => {
+    const runtime: ToolRuntimeDependency = {
+      listTools: vi.fn(() => []),
+      getState: () => ({ connected: false, serverName: 'test', serverVersion: '1', tools: [] }),
+      callTool: vi.fn(),
+      waitForApproval: vi.fn()
+    }
+    const controller = new AbortController()
+    controller.abort()
+    const runner = new LangChainToolAgentRunner({ config: () => ({ baseUrl: '', model: '', apiKey: '', temperature: 0 }) })
+
+    await expect(collect(runner.stream({
+      messages: [{ role: 'user', content: '查看系统信息' }],
+      requestId: crypto.randomUUID(), sessionId: crypto.randomUUID(), maxRounds: 6,
+      runtime, signal: controller.signal, onToolEvent: vi.fn()
+    }))).rejects.toMatchObject({ name: 'AbortError' })
+    expect(runtime.listTools).not.toHaveBeenCalled()
+  })
+
   it('runs a read-only tool without confirmation', async () => {
     const definition: ToolDefinition = {
       name: 'get_system_info', description: 'system', enabled: true, requiresConfirmation: false, inputSchema: {}

@@ -1,5 +1,5 @@
-import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
-import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai'
+import type { BaseMessage } from '@langchain/core/messages'
+import type { ChatOpenAI } from '@langchain/openai'
 import { BUILTIN_SKILLS } from '../../shared/skills'
 import type { TestConnectionResult } from '../../shared/types'
 
@@ -129,7 +129,8 @@ export class MockProvider implements ChatProvider {
   }
 }
 
-function toLangChainMessages(messages: ProviderMessage[]): Array<SystemMessage | HumanMessage | AIMessage> {
+async function toLangChainMessages(messages: ProviderMessage[]): Promise<BaseMessage[]> {
+  const { AIMessage, HumanMessage, SystemMessage } = await import('@langchain/core/messages')
   return messages.map((message) => {
     switch (message.role) {
       case 'system':
@@ -159,23 +160,34 @@ function contentToText(content: unknown): string {
 
 export class LangChainChatProvider implements ChatProvider {
   readonly kind = 'langchain-openai' as const
-  private readonly model: ChatOpenAI
+  private readonly config: ProviderRuntimeConfig
+  private modelPromise?: Promise<ChatOpenAI>
 
   constructor(config: ProviderRuntimeConfig) {
     if (!config.apiKey.trim()) throw new Error('聊天模型 API Key 未配置')
     if (!config.model.trim()) throw new Error('聊天模型名称未配置')
-    this.model = new ChatOpenAI({
-      apiKey: config.apiKey,
-      model: config.model,
-      temperature: config.temperature,
+    this.config = { ...config }
+  }
+
+  private getModel(): Promise<ChatOpenAI> {
+    this.modelPromise ??= import('@langchain/openai').then(({ ChatOpenAI }) => new ChatOpenAI({
+      apiKey: this.config.apiKey,
+      model: this.config.model,
+      temperature: this.config.temperature,
       streaming: true,
-      configuration: config.baseUrl ? { baseURL: config.baseUrl } : undefined
-    })
+      configuration: this.config.baseUrl ? { baseURL: this.config.baseUrl } : undefined
+    }))
+    return this.modelPromise
   }
 
   async *stream(input: ProviderStreamInput): AsyncIterable<string> {
     assertNotAborted(input.signal)
-    const output = await this.model.stream(toLangChainMessages(input.messages), {
+    const [model, messages] = await Promise.all([
+      this.getModel(),
+      toLangChainMessages(input.messages)
+    ])
+    assertNotAborted(input.signal)
+    const output = await model.stream(messages, {
       signal: input.signal
     })
     for await (const chunk of output) {
@@ -189,7 +201,12 @@ export class LangChainChatProvider implements ChatProvider {
     const startedAt = Date.now()
     try {
       assertNotAborted(signal)
-      await this.model.invoke([new HumanMessage('Reply with OK.')], { signal })
+      const [model, messages] = await Promise.all([
+        this.getModel(),
+        toLangChainMessages([{ role: 'user', content: 'Reply with OK.' }])
+      ])
+      assertNotAborted(signal)
+      await model.invoke(messages, { signal })
       return {
         ok: true,
         latencyMs: Date.now() - startedAt,
@@ -241,6 +258,8 @@ export async function testEmbeddingProviderConnection(
   }
 
   try {
+    const { OpenAIEmbeddings } = await import('@langchain/openai')
+    assertNotAborted(signal)
     const embeddings = new OpenAIEmbeddings({
       apiKey: config.apiKey,
       model: config.model,

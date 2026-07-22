@@ -47,7 +47,7 @@ export class MainRuntime {
     )
 
     const toolRuntime: ToolRuntimeDependency = {
-      listTools: () => this.mcp.getState().tools,
+      listTools: (signal) => this.mcp.listTools(signal),
       getState: () => this.mcp.getState(),
       callTool: (name, args, signal) => this.mcp.callTool(name, args, signal),
       waitForApproval: (request, signal) => this.approvals.wait(request.requestId, request.toolCallId, signal)
@@ -66,7 +66,6 @@ export class MainRuntime {
   async initialize(): Promise<void> {
     await Promise.all([mkdir(this.fallbackRoot, { recursive: true }), mkdir(this.notesRoot, { recursive: true })])
     await this.knowledge.initialize()
-    await this.mcp.connect()
   }
 
   async refreshProviderConfiguration(): Promise<void> {
@@ -77,13 +76,13 @@ export class MainRuntime {
 
   async setAuthorizedRoot(root?: string): Promise<void> {
     this.knowledge.setAuthorizedRoot(root)
-    await this.mcp.disconnect()
+    const previous = this.mcp
     this.mcp = new McpClientService(
       root || this.fallbackRoot,
       this.notesRoot,
       this.settings.getToolEnabledPreferences()
     )
-    await this.mcp.connect()
+    await previous.dispose()
   }
 
   getToolsState() {
@@ -93,6 +92,10 @@ export class MainRuntime {
   setToolEnabled(name: ToolDefinition['name'], enabled: boolean) {
     this.settings.setToolEnabled({ name, enabled })
     return this.mcp.setEnabled(name, enabled)
+  }
+
+  connectTools() {
+    return this.mcp.connect()
   }
 
   reconnectTools() {
@@ -106,10 +109,10 @@ export class MainRuntime {
   async dispose(): Promise<void> {
     const activeRequests = this.chat.getActiveRequests()
     const chatShutdown = this.chat.shutdown()
+    const mcpShutdown = this.mcp.dispose()
     for (const active of activeRequests) this.approvals.cancelRequest(active.requestId)
     this.approvals.dispose()
-    await chatShutdown
-    await this.mcp.disconnect()
+    await Promise.all([chatShutdown, mcpShutdown])
   }
 
   private broadcastChatEvent(event: ChatStreamEvent): void {

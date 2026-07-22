@@ -77,6 +77,7 @@ interface AppState {
   updateArtifact: (id: string, patch: { title?: string; content?: string }) => Promise<void>
   deleteArtifact: (id: string) => Promise<void>
   exportArtifact: (id: string) => Promise<void>
+  connectTools: () => Promise<void>
   reconnectTools: () => Promise<void>
   setToolEnabled: (name: ToolDefinition['name'], enabled: boolean) => Promise<void>
   confirmTool: (tool: ToolCallEvent, allowed: boolean) => Promise<void>
@@ -611,6 +612,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       await bridge.artifacts.export(id)
     } catch (error) {
       set({ error: error instanceof Error ? error.message : '成果导出失败' })
+    }
+  },
+
+  connectTools: async () => {
+    try {
+      const tools = await bridge.tools.connect()
+      set({ tools })
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '工具连接失败' })
     }
   },
 

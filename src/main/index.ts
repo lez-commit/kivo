@@ -18,12 +18,13 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  app.quit()
 })
 
 app.on('before-quit', (event) => {
-  if (!runtime || disposing) return
+  if (!runtime) return
   event.preventDefault()
+  if (disposing) return
   disposing = true
   void runtime.dispose().finally(() => {
     runtime = undefined

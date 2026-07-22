@@ -437,6 +437,7 @@ const mockApi: DeskMindAPI = {
   },
   tools: {
     getState: async () => loadMockBootstrap().tools,
+    connect: async () => ({ ...loadMockBootstrap().tools, connected: true, error: undefined }),
     reconnect: async () => ({ ...loadMockBootstrap().tools, connected: true, error: undefined }),
     setEnabled: async (name, enabled) => {
       const state = loadMockBootstrap().tools

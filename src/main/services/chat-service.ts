@@ -52,7 +52,7 @@ export interface ToolApprovalRequest {
 }
 
 export interface ToolRuntimeDependency {
-  listTools(): Promise<ToolDefinition[]> | ToolDefinition[]
+  listTools(signal?: AbortSignal): Promise<ToolDefinition[]> | ToolDefinition[]
   getState(): Promise<ToolConnectionState> | ToolConnectionState
   callTool(
     name: ToolDefinition['name'],

@@ -24,6 +24,7 @@ export const IPC = {
   ARTIFACT_DELETE: 'artifact:delete',
   ARTIFACT_EXPORT: 'artifact:export',
   TOOLS_GET_STATE: 'tools:get-state',
+  TOOLS_CONNECT: 'tools:connect',
   TOOLS_RECONNECT: 'tools:reconnect',
   TOOLS_SET_ENABLED: 'tools:set-enabled',
   TOOLS_CONFIRM: 'tools:confirm',

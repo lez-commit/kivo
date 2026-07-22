@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { AIMessage, HumanMessage, SystemMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages'
-import { ChatOpenAI } from '@langchain/openai'
+import type { BaseMessage } from '@langchain/core/messages'
 import type { ToolCallEvent, ToolDefinition } from '../../shared/types'
 import type {
   ProviderMessage,
@@ -23,7 +22,11 @@ function contentToText(content: unknown): string {
     .join('')
 }
 
-function toMessages(messages: ProviderMessage[]): BaseMessage[] {
+function toMessages(
+  messages: ProviderMessage[],
+  messageTypes: typeof import('@langchain/core/messages')
+): BaseMessage[] {
+  const { AIMessage, HumanMessage, SystemMessage } = messageTypes
   return messages.map((message) => {
     if (message.role === 'system') return new SystemMessage(message.content)
     if (message.role === 'assistant') return new AIMessage(message.content)
@@ -89,13 +92,20 @@ export class LangChainToolAgentRunner implements ToolAgentRunner {
 
   async *stream(input: ToolAgentStreamInput): AsyncIterable<string> {
     const runtime = assertRuntime(input.runtime)
-    const tools = (await runtime.listTools()).filter((tool) => tool.enabled)
+    abortIfNeeded(input.signal)
+    const tools = (await runtime.listTools(input.signal)).filter((tool) => tool.enabled)
+    abortIfNeeded(input.signal)
     const config = this.options.config()
     if (!config.apiKey.trim()) {
       yield* this.runMock(input, runtime, tools)
       return
     }
 
+    const [{ ChatOpenAI }, messageTypes] = await Promise.all([
+      import('@langchain/openai'),
+      import('@langchain/core/messages')
+    ])
+    abortIfNeeded(input.signal)
     const model = new ChatOpenAI({
       apiKey: config.apiKey,
       model: config.model,
@@ -103,7 +113,7 @@ export class LangChainToolAgentRunner implements ToolAgentRunner {
       configuration: config.baseUrl ? { baseURL: config.baseUrl } : undefined
     })
     const modelWithTools = model.bindTools(tools.map(asOpenAITool) as never[])
-    const messages = toMessages(input.messages)
+    const messages = toMessages(input.messages, messageTypes)
     const maxRounds = Math.min(6, Math.max(1, input.maxRounds))
 
     for (let round = 1; round <= maxRounds; round += 1) {
@@ -125,12 +135,12 @@ export class LangChainToolAgentRunner implements ToolAgentRunner {
         const definition = tools.find((tool) => tool.name === toolCall.name)
         const callId = toolCall.id || randomUUID()
         if (!definition) {
-          messages.push(new ToolMessage({ content: JSON.stringify({ ok: false, error: '工具不存在或已禁用' }), tool_call_id: callId }))
+          messages.push(new messageTypes.ToolMessage({ content: JSON.stringify({ ok: false, error: '工具不存在或已禁用' }), tool_call_id: callId }))
           continue
         }
         const args = toolCall.args && typeof toolCall.args === 'object' ? toolCall.args as Record<string, unknown> : {}
         const result = await this.executeTool(input, runtime, definition, callId, args)
-        messages.push(new ToolMessage({ content: JSON.stringify(result), tool_call_id: callId }))
+        messages.push(new messageTypes.ToolMessage({ content: JSON.stringify(result), tool_call_id: callId }))
       }
     }
     yield `工具调用已达到 ${maxRounds} 轮上限，已停止继续执行。`

@@ -1,4 +1,4 @@
-import { OpenAIEmbeddings } from '@langchain/openai'
+import type { OpenAIEmbeddings } from '@langchain/openai'
 import { z } from 'zod'
 
 export interface EmbeddingProvider {
@@ -55,31 +55,39 @@ function validateBatch(vectors: number[][], expectedLength: number): number[][] 
 
 export class OpenAIEmbeddingProvider implements EmbeddingProvider {
   readonly id: string
-  private readonly client: OpenAIEmbeddings
+  private readonly config: OpenAIEmbeddingConfig
+  private clientPromise?: Promise<OpenAIEmbeddings>
 
   constructor(config: OpenAIEmbeddingConfig) {
     const parsed = openAIEmbeddingConfigSchema.parse(config)
     this.id = `openai:${parsed.baseUrl ?? 'https://api.openai.com/v1'}:${parsed.model}`
-    this.client = new OpenAIEmbeddings({
-      apiKey: parsed.apiKey,
-      model: parsed.model,
-      batchSize: parsed.batchSize ?? 128,
-      timeout: parsed.timeoutMs ?? 30_000,
+    this.config = parsed
+  }
+
+  private getClient(): Promise<OpenAIEmbeddings> {
+    this.clientPromise ??= import('@langchain/openai').then(({ OpenAIEmbeddings }) => new OpenAIEmbeddings({
+      apiKey: this.config.apiKey,
+      model: this.config.model,
+      batchSize: this.config.batchSize ?? 128,
+      timeout: this.config.timeoutMs ?? 30_000,
       maxRetries: 2,
-      configuration: parsed.baseUrl ? { baseURL: parsed.baseUrl } : undefined
-    })
+      configuration: this.config.baseUrl ? { baseURL: this.config.baseUrl } : undefined
+    }))
+    return this.clientPromise
   }
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) {
       return []
     }
-    const vectors = await this.client.embedDocuments(texts)
+    const client = await this.getClient()
+    const vectors = await client.embedDocuments(texts)
     return validateBatch(vectors, texts.length)
   }
 
   async embedQuery(text: string): Promise<number[]> {
-    return validateVector(await this.client.embedQuery(text), 'Embedding 服务')
+    const client = await this.getClient()
+    return validateVector(await client.embedQuery(text), 'Embedding 服务')
   }
 }
 
@@ -148,4 +156,3 @@ export function createEmbeddingProvider(config: EmbeddingProviderConfig = {}): E
 
   return new DeterministicEmbeddingProvider()
 }
-

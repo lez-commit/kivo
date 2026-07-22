@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters'
+import type { RecursiveCharacterTextSplitter } from '@langchain/textsplitters'
 import { z } from 'zod'
 import type {
   Citation,
@@ -175,7 +175,7 @@ export class KnowledgeService {
   private readonly now: () => number
   private readonly idFactory: () => string
   private readonly vectorStore: JsonVectorStore
-  private readonly splitter: RecursiveCharacterTextSplitter
+  private splitterPromise?: Promise<RecursiveCharacterTextSplitter>
   private state: KnowledgeState = clone(EMPTY_STATE)
   private initializePromise?: Promise<void>
   private mutationTail: Promise<void> = Promise.resolve()
@@ -193,10 +193,6 @@ export class KnowledgeService {
     this.idFactory = options.idFactory ?? randomUUID
     this.limits = assertLimits({ ...KNOWLEDGE_LIMITS, ...options.limits })
     this.vectorStore = new JsonVectorStore(this.vectorsPath)
-    this.splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: this.limits.chunkSize,
-      chunkOverlap: this.limits.chunkOverlap
-    })
   }
 
   setAuthorizedRoot(root?: string): void {
@@ -205,6 +201,16 @@ export class KnowledgeService {
 
   setEmbeddingProvider(provider: EmbeddingProvider): void {
     this.embeddingProvider = provider
+  }
+
+  private getSplitter(): Promise<RecursiveCharacterTextSplitter> {
+    this.splitterPromise ??= import('@langchain/textsplitters').then(({ RecursiveCharacterTextSplitter }) =>
+      new RecursiveCharacterTextSplitter({
+        chunkSize: this.limits.chunkSize,
+        chunkOverlap: this.limits.chunkOverlap
+      })
+    )
+    return this.splitterPromise
   }
 
   async initialize(): Promise<void> {
@@ -485,7 +491,7 @@ export class KnowledgeService {
         const isStructuredDocument =
           mediaType.includes('html') || mediaType.includes('xml') || /<\s*(?:html|article|main|body)[\s>]/i.test(response.body)
         const parsed = isStructuredDocument
-          ? extractStructuredPage(response.body, response.finalUrl)
+          ? await extractStructuredPage(response.body, response.finalUrl)
           : { title: '', text: response.body.trim() }
         if (parsed.title) {
           source.name = parsed.title.slice(0, 160)
@@ -513,7 +519,8 @@ export class KnowledgeService {
     source.error = undefined
     await this.saveState()
     this.emit(knowledgeBase.id, source.id, 40, 'splitting', '正在切分资料', listener)
-    const chunks = (await this.splitter.splitText(text)).map((chunk) => chunk.trim()).filter(Boolean)
+    const splitter = await this.getSplitter()
+    const chunks = (await splitter.splitText(text)).map((chunk) => chunk.trim()).filter(Boolean)
     if (chunks.length === 0) {
       throw new KnowledgeError('EMPTY_SOURCE', '资料中没有可索引的文本')
     }

@@ -1,5 +1,3 @@
-import { load } from 'cheerio'
-
 export interface ParsedWebPage {
   title: string
   text: string
@@ -9,7 +7,8 @@ function normalizeInlineText(value: string): string {
   return value.replace(/[\t\f\v ]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim()
 }
 
-export function extractStructuredPage(html: string, sourceUrl?: string): ParsedWebPage {
+export async function extractStructuredPage(html: string, sourceUrl?: string): Promise<ParsedWebPage> {
+  const { load } = await import('cheerio')
   const $ = load(html)
   $('script, style, noscript, template, svg, canvas, iframe, form, nav, footer').remove()
 

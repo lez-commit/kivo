@@ -1,4 +1,5 @@
 import { CheckCircle2, CircleOff, Link2, RefreshCw, ShieldCheck, Wrench } from 'lucide-react'
+import { useEffect } from 'react'
 import { PageHeader } from '../components/PageHeader'
 import { useAppStore } from '../store/appStore'
 import common from './FeaturePages.module.css'
@@ -13,8 +14,13 @@ const displayNames: Record<string, string> = {
 
 export function ToolsPage(): React.JSX.Element {
   const tools = useAppStore((state) => state.tools)
+  const connectTools = useAppStore((state) => state.connectTools)
   const reconnectTools = useAppStore((state) => state.reconnectTools)
   const setToolEnabled = useAppStore((state) => state.setToolEnabled)
+
+  useEffect(() => {
+    void connectTools()
+  }, [connectTools])
 
   return (
     <main className={common.page}>

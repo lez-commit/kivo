@@ -52,6 +52,7 @@ const api: DeskMindAPI = {
   },
   tools: {
     getState: () => ipcRenderer.invoke(IPC.TOOLS_GET_STATE),
+    connect: () => ipcRenderer.invoke(IPC.TOOLS_CONNECT),
     reconnect: () => ipcRenderer.invoke(IPC.TOOLS_RECONNECT),
     setEnabled: (name, enabled) => ipcRenderer.invoke(IPC.TOOLS_SET_ENABLED, { name, enabled }),
     confirm: (requestId, toolCallId, allowed) =>

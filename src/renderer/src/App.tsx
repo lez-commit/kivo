@@ -1,17 +1,39 @@
 import { AlertCircle, X } from 'lucide-react'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { bridge } from './lib/bridge'
 import { AppSidebar } from './components/AppSidebar'
 import { IconButton } from './components/IconButton'
-import { ArtifactsPage } from './pages/ArtifactsPage'
-import { ConversationPage } from './pages/ConversationPage'
-import { KnowledgePage } from './pages/KnowledgePage'
-import { SettingsPage } from './pages/SettingsPage'
-import { SkillsPage } from './pages/SkillsPage'
 import { StartPage } from './pages/StartPage'
-import { ToolsPage } from './pages/ToolsPage'
 import { useAppStore } from './store/appStore'
 import styles from './App.module.css'
+
+const ConversationPage = lazy(() =>
+  import('./pages/ConversationPage').then(({ ConversationPage: Page }) => ({ default: Page }))
+)
+const KnowledgePage = lazy(() =>
+  import('./pages/KnowledgePage').then(({ KnowledgePage: Page }) => ({ default: Page }))
+)
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then(({ SettingsPage: Page }) => ({ default: Page }))
+)
+const SkillsPage = lazy(() =>
+  import('./pages/SkillsPage').then(({ SkillsPage: Page }) => ({ default: Page }))
+)
+const ArtifactsPage = lazy(() =>
+  import('./pages/ArtifactsPage').then(({ ArtifactsPage: Page }) => ({ default: Page }))
+)
+const ToolsPage = lazy(() =>
+  import('./pages/ToolsPage').then(({ ToolsPage: Page }) => ({ default: Page }))
+)
+
+function RouteLoading(): React.JSX.Element {
+  return (
+    <div className={`${styles.loading} ${styles.routeLoading}`} role="status">
+      <span />
+      <p>正在加载</p>
+    </div>
+  )
+}
 
 export function App(): React.JSX.Element {
   const loading = useAppStore((state) => state.loading)
@@ -58,7 +80,7 @@ export function App(): React.JSX.Element {
     <div className={styles.shell}>
       <AppSidebar />
       <div className={styles.pageTransition} key={isStartPage ? 'start' : view === 'chat' ? 'conversation' : view}>
-        {content}
+        <Suspense fallback={<RouteLoading />}>{content}</Suspense>
       </div>
       {error && (
         <div className={styles.toast} role="alert">

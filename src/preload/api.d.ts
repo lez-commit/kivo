@@ -57,6 +57,7 @@ export interface DeskMindAPI {
   }
   tools: {
     getState(): Promise<ToolConnectionState>
+    connect(): Promise<ToolConnectionState>
     reconnect(): Promise<ToolConnectionState>
     setEnabled(name: ToolDefinition['name'], enabled: boolean): Promise<ToolConnectionState>
     confirm(requestId: string, toolCallId: string, allowed: boolean): Promise<void>

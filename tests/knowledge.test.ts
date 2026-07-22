@@ -240,8 +240,8 @@ describe('knowledge service', () => {
 })
 
 describe('structured web parser', () => {
-  it('extracts semantic blocks instead of splitting raw HTML strings', () => {
-    const parsed = extractStructuredPage(`
+  it('extracts semantic blocks instead of splitting raw HTML strings', async () => {
+    const parsed = await extractStructuredPage(`
       <html><head><title>Useful page</title></head><body>
         <nav>Menu text</nav><article><h1>Heading</h1><p>First <strong>paragraph</strong>.</p><ul><li>Item</li></ul></article>
       </body></html>`)

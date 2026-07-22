@@ -158,6 +158,7 @@ export function registerIpc(runtime: MainRuntime): void {
   })
 
   handle(IPC.TOOLS_GET_STATE, z.undefined(), () => runtime.getToolsState())
+  handle(IPC.TOOLS_CONNECT, z.undefined(), () => runtime.connectTools())
   handle(IPC.TOOLS_RECONNECT, z.undefined(), () => runtime.reconnectTools())
   handle(IPC.TOOLS_SET_ENABLED, toolSetEnabledSchema, ({ name, enabled }) => {
     return runtime.setToolEnabled(name, enabled)

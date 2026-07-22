@@ -38,6 +38,14 @@
   font-size: 13px;
 }
 
+.routeLoading {
+  flex: 1;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
 .toast {
   position: fixed;
   z-index: 200;
