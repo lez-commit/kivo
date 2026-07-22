@@ -13,7 +13,6 @@ import {
   Pencil,
   Plus,
   Settings,
-  Sparkles,
   Sun,
   Trash2,
   UserRound,
@@ -30,7 +29,6 @@ import styles from './AppSidebar.module.css'
 
 const navItems: Array<{ view: AppView; label: string; icon: typeof BookOpen }> = [
   { view: 'knowledge', label: '知识库', icon: BookOpen },
-  { view: 'skills', label: '快捷任务', icon: Sparkles },
   { view: 'artifacts', label: '成果库', icon: Archive },
   { view: 'tools', label: '工具连接', icon: Link2 },
   { view: 'settings', label: '设置', icon: Settings }
@@ -286,6 +284,24 @@ export function AppSidebar(): React.JSX.Element {
           <kbd>⌘ N</kbd>
         </button>
 
+        <nav className={styles.navigation} aria-label="功能导航">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <button
+                type="button"
+                key={item.view}
+                className={clsx(view === item.view && styles.navActive)}
+                aria-current={view === item.view ? 'page' : undefined}
+                onClick={() => navigate(item.view)}
+              >
+                <Icon aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+
         <section className={styles.recent} aria-labelledby="recent-heading">
           <h2 id="recent-heading">最近对话</h2>
           <div className={styles.sessionList} ref={sessionListRef}>
@@ -355,24 +371,6 @@ export function AppSidebar(): React.JSX.Element {
             </button>
           )}
         </section>
-
-        <nav className={styles.navigation} aria-label="功能导航">
-          {navItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <button
-                type="button"
-                key={item.view}
-                className={clsx(view === item.view && styles.navActive)}
-                aria-current={view === item.view ? 'page' : undefined}
-                onClick={() => navigate(item.view)}
-              >
-                <Icon aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
 
         <div className={styles.userArea}>
           <button

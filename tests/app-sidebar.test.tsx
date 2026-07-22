@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatSession } from '../src/shared/types'
 import { AppSidebar } from '../src/renderer/src/components/AppSidebar'
@@ -91,6 +91,21 @@ describe('AppSidebar', () => {
     expect(container.querySelector('aside')).toBe(sidebar)
     expect(container.querySelector('nav[aria-label="功能导航"]')).toBe(navigation)
     expect(container.querySelector('button[aria-label="收起侧边栏"]')).toBe(collapseButton)
+  })
+
+  it('places product navigation above conversation history without duplicating shortcut tasks', () => {
+    render(<AppSidebar />)
+    const navigation = screen.getByRole('navigation', { name: '功能导航' })
+    const recent = screen.getByRole('region', { name: '最近对话' })
+
+    expect(navigation.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    expect(within(navigation).queryByRole('button', { name: '快捷任务' })).toBeNull()
+    expect(within(navigation).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '知识库',
+      '成果库',
+      '工具连接',
+      '设置'
+    ])
   })
 
   it('hands focus between the sidebar controls after keyboard activation', async () => {

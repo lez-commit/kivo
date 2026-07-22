@@ -111,8 +111,50 @@ No actionable P0, P1, or P2 visual differences remain for the requested sidebar,
 
 - `pnpm verify`: passed.
 - TypeScript: passed for main/preload and renderer configurations.
-- Vitest: 21 files, 99 tests passed.
+- Vitest: 24 files, 113 tests passed.
 - Electron Vite production build: passed for main, preload, and renderer.
+- `git diff --check`: passed.
+
+## Iteration 7: Primary Navigation Before Conversation History
+
+Comparison target:
+
+- User shortcut-task crop: `/var/folders/sl/k_d2j8r125v0tr0c21phtrgr0000gn/T/TemporaryItems/NSIRD_screencaptureui_JPeLLB/截屏2026-07-22 上午9.19.53.png`.
+- Expanded implementation: `/private/tmp/kivo-sidebar-after-1672x941.png`.
+- Responsive implementation: `/private/tmp/kivo-sidebar-after-1280x720.png`.
+- Combined focused and full-view evidence: `/private/tmp/kivo-sidebar-design-comparison.png`.
+- States: light theme, expanded workbench, five visible recent conversations.
+- Viewports: `1672 × 941` and `1280 × 720`.
+
+The supplied source image is a focused crop of the shortcut-task row. It verifies that the four fixed task launchers and the details entry remain present; the sidebar hierarchy follows the user's explicit latest instruction.
+
+- Earlier P1: “快捷任务” appeared both in the composer launcher and as primary sidebar navigation, although both surfaces used the same four fixed task definitions.
+- Earlier P1: recent conversations preceded product navigation, contrary to the requested information hierarchy and keyboard reading order.
+- Fix: removed only the sidebar `快捷任务` entry while retaining the four launcher buttons, the `skills` route, and the `更多` details action.
+- Fix: moved product navigation before the recent-conversations region in the DOM, then tightened the history gap from 28 px to 18 px and to 14 px on shorter windows.
+- Post-fix evidence: the combined comparison shows the task launcher unchanged, product navigation directly below “新建对话”, and recent conversations below navigation.
+- Responsive evidence: at `1280 × 720`, navigation occupies y=147–307, recent conversations y=321–648, the user control ends at y=707, and document width remains exactly 1280 px with no horizontal overflow.
+
+Iteration 7 fidelity recheck:
+
+- Fonts and typography: existing Kivo font sizes, weights, line heights, truncation, and hierarchy are unchanged.
+- Spacing and layout rhythm: primary navigation is fixed above the flexible, independently scrollable conversation region; the user area stays pinned to the bottom.
+- Colors and visual tokens: unchanged and still sourced from the existing CSS variables.
+- Image quality and asset fidelity: the shared Kivo logo and Lucide icons are unchanged; no asset was replaced or approximated.
+- Copy and content: the duplicate sidebar label is removed; all four task names and `更多` remain unchanged and functional.
+- Interaction and accessibility: collapse/re-expand preserve one navigation tree, navigation precedes history in the accessibility tree, `更多` opens the full task-details page, and browser console review returned no warnings or errors.
+
+No remaining P0, P1, or P2 findings for Iteration 7.
+
+- [P3] With only five visible conversations on a tall display, `查看全部对话` remains aligned near the bottom of the history region. This preserves a stable footer action but can be revisited if a denser history list is preferred.
+
+## Latest Verification
+
+- `pnpm verify`: passed.
+- TypeScript: passed for main/preload and renderer configurations.
+- Vitest: 24 files, 113 tests passed.
+- Electron Vite production build: passed for main, preload, and renderer.
+- `pnpm pack:mac`: passed after running outside the restricted sandbox required by electron-builder's local proxy/cache access.
 - `git diff --check`: passed.
 
 final result: passed
