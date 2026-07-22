@@ -233,6 +233,85 @@ describe('ChatService', () => {
     ])
   })
 
+  it('emits thinking before generation and enters generating only once for a normal request', async () => {
+    const directory = await createTemporaryDirectory()
+    const sessions = new SessionService(join(directory, 'sessions.json'))
+    const session = await sessions.create()
+    const service = new ChatService({
+      sessions,
+      provider: new MockProvider({ response: '分段回答', chunkSize: 1, delayMs: 0 })
+    })
+    const requestId = crypto.randomUUID()
+    const events: ChatStreamEvent[] = []
+
+    await service.send(
+      { requestId, sessionId: session.id, content: '普通问题', mode: 'chat' },
+      (event) => events.push(event)
+    )
+
+    const phases = events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])
+    const firstTokenIndex = events.findIndex((event) => event.type === 'token')
+    const generatingIndex = events.findIndex(
+      (event) => event.type === 'activity' && event.phase === 'generating'
+    )
+    expect(phases).toEqual(['thinking', 'generating'])
+    expect(phases.filter((phase) => phase === 'generating')).toHaveLength(1)
+    expect(generatingIndex).toBeGreaterThan(-1)
+    expect(generatingIndex).toBeLessThan(firstTokenIndex)
+  })
+
+  it('emits reading around knowledge retrieval before thinking and generation', async () => {
+    const directory = await createTemporaryDirectory()
+    const sessions = new SessionService(join(directory, 'sessions.json'))
+    const knowledgeBaseId = crypto.randomUUID()
+    const session = await sessions.create({ knowledgeBaseId })
+    const events: ChatStreamEvent[] = []
+    const service = new ChatService({
+      sessions,
+      provider: {
+        kind: 'mock',
+        async *stream() {
+          expect(events.at(-1)).toMatchObject({ type: 'activity', phase: 'thinking' })
+          yield '答'
+        },
+        async testConnection() {
+          return { ok: true, latencyMs: 0, message: 'ok' }
+        }
+      },
+      knowledge: {
+        retrieve: async () => {
+          expect(events.at(-1)).toMatchObject({ type: 'activity', phase: 'reading' })
+          return { context: '资料上下文', citations: [] }
+        }
+      }
+    })
+
+    const answer = await service.send(
+      {
+        requestId: crypto.randomUUID(),
+        sessionId: session.id,
+        content: '资料问题',
+        mode: 'knowledge',
+        knowledgeBaseId
+      },
+      (event) => events.push(event)
+    )
+
+    const sequence = events.map((event) =>
+      event.type === 'activity' ? `activity:${event.phase}` : event.type
+    )
+    expect(sequence).toEqual([
+      'start',
+      'activity:reading',
+      'activity:thinking',
+      'activity:generating',
+      'token',
+      'complete'
+    ])
+    expect(answer).toMatchObject({ content: '答', status: 'complete' })
+    expect(answer).not.toHaveProperty('phase')
+  })
+
   it('aborts a stream without emitting completion and persists the partial answer as stopped', async () => {
     const directory = await createTemporaryDirectory()
     const sessions = new SessionService(join(directory, 'sessions.json'))

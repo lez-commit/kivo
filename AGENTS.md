@@ -12,3 +12,5 @@ When implementing from a selected generated mock, treat that image as the source
 - Calibrate the main layout pixel-by-pixel at 1672 x 941, then keep all primary controls usable without overlap at 1280 x 720.
 - Use React + TypeScript + CSS Modules + Zustand. Keep shared UI and each product domain componentized for later maintenance.
 - Keep the expanded sidebar information architecture in this order: brand, new conversation, primary product navigation, recent conversations, user area. The four fixed shortcut tasks belong in the composer launcher; do not duplicate “快捷任务” in primary navigation. Keep the task-detail route reachable from the launcher’s “更多” action.
+- Treat `src/renderer/public/brand/kivo-logo.png` as the visual source of truth for the Kivo robot proportions and wordmark. The generated standalone avatar is only a layer-reference because its checkerboard is baked into RGB pixels; never ship it as a transparent asset.
+- Keep the Kivo assistant avatar componentized as layered SVG so state motion can target individual parts. Historical messages and sidebar branding stay static, and at most one complex avatar animation may run at a time.

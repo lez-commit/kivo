@@ -1,0 +1,407 @@
+.root {
+  --kivo-navy: #09152f;
+  --kivo-blue: #2563f6;
+  --kivo-face: #ffffff;
+  --kivo-soft-blue: #dbeafe;
+  --kivo-shell: var(--kivo-navy);
+  --kivo-detail: var(--kivo-navy);
+
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  line-height: 0;
+  contain: layout style;
+}
+
+.avatarSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: center;
+  shape-rendering: geometricPrecision;
+}
+
+.shell,
+.antenna,
+.ear {
+  fill: var(--kivo-shell);
+}
+
+.eye {
+  fill: var(--kivo-detail);
+}
+
+.face {
+  fill: var(--kivo-face);
+}
+
+.inputMark,
+.outputBase,
+.outputBlue,
+.successPath {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.inputMark {
+  stroke: var(--kivo-blue);
+  stroke-width: 6.2;
+}
+
+.outputBase {
+  stroke: var(--kivo-detail);
+  stroke-width: 4.6;
+}
+
+.outputBlue {
+  stroke: var(--kivo-blue);
+  stroke-width: 4.6;
+}
+
+.scanLine {
+  fill: var(--kivo-soft-blue);
+  opacity: 0;
+}
+
+.toolProgress {
+  fill: none;
+  stroke: var(--kivo-blue);
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+.successPath {
+  stroke: var(--kivo-blue);
+  stroke-width: 4.2;
+  opacity: 0;
+}
+
+.inputMark,
+.eyes,
+.eye,
+.outputGroup {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 180ms ease, opacity 160ms ease;
+}
+
+.antennaDot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stateReading .inputMark {
+  transform: translateX(2.4px);
+}
+
+.stateReading .eyes {
+  transform: translateX(-1px);
+}
+
+.stateThinking .leftEye {
+  transform: translateX(1px);
+}
+
+.stateThinking .rightEye {
+  transform: translateX(-1px);
+}
+
+.stateGenerating .eyes {
+  transform: translateX(1px);
+}
+
+.stateTool .toolProgress {
+  stroke-dasharray: 18 82;
+  opacity: 1;
+}
+
+.stateSuccess:not(.motion) .outputGroup {
+  opacity: 0;
+}
+
+.stateSuccess:not(.motion) .successPath {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+:global(html[data-theme='dark']) .root {
+  --kivo-blue: #5d83ff;
+  --kivo-face: #f8faff;
+  --kivo-shell: #cbd8f5;
+  --kivo-detail: #09152f;
+}
+
+.blinking .eye {
+  animation: blink 180ms ease-in-out both;
+}
+
+.stateIdle.motion .antennaDot {
+  animation: antennaBreath 3s ease-in-out infinite;
+}
+
+.stateReading.motion .inputMark {
+  animation: readingInput 1.2s ease-in-out infinite;
+}
+
+.stateReading.motion .scanLine {
+  animation: scanFace 1.2s ease-in-out infinite;
+}
+
+.stateThinking.motion .leftEye {
+  animation: thinkLeft 1.2s ease-in-out infinite;
+}
+
+.stateThinking.motion .rightEye {
+  animation: thinkRight 1.2s ease-in-out infinite;
+}
+
+.stateThinking.motion .antennaDot {
+  animation: antennaThink 1.2s ease-in-out infinite;
+}
+
+.stateGenerating.motion .outputBase,
+.stateGenerating.motion .outputBlue {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: outputDraw 1.5s ease-in-out infinite;
+}
+
+.stateGenerating.motion .outputBlue {
+  animation-delay: 90ms;
+}
+
+.stateTool.motion .toolProgress {
+  animation: toolTravel 1.65s linear infinite;
+}
+
+.stateTool.motion .antennaDot {
+  animation: toolPulse 520ms ease-out 1;
+}
+
+.stateSuccess.motion .avatarSvg {
+  animation: successPop 420ms ease-out 1;
+}
+
+.stateSuccess.motion .outputGroup {
+  animation: successOutputSwap 420ms linear 1 both;
+}
+
+.stateSuccess.motion .successPath {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: successDraw 420ms ease-out 1 both;
+}
+
+.stateError.motion .avatarSvg {
+  animation: errorShake 260ms ease-out 1;
+}
+
+.stateError.motion .eye {
+  animation: errorEyes 260ms ease-out 1;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes antennaBreath {
+  0%,
+  100% {
+    opacity: 0.86;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes readingInput {
+  0%,
+  100% {
+    transform: translateX(1.4px);
+  }
+  44%,
+  62% {
+    transform: translateX(2.8px);
+  }
+}
+
+@keyframes scanFace {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.28;
+  }
+  82% {
+    opacity: 0.2;
+  }
+  100% {
+    transform: translateX(89px);
+    opacity: 0;
+  }
+}
+
+@keyframes thinkLeft {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  28%,
+  58% {
+    transform: translateX(1px);
+  }
+}
+
+@keyframes thinkRight {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  28%,
+  58% {
+    transform: translateX(-1px);
+  }
+}
+
+@keyframes antennaThink {
+  0%,
+  100% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  58% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+}
+
+@keyframes outputDraw {
+  0%,
+  8% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  68%,
+  82% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes toolTravel {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes toolPulse {
+  0%,
+  100% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes successPop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  48% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes successOutputSwap {
+  0%,
+  84% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes successDraw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  16%,
+  72% {
+    opacity: 1;
+  }
+  72% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes errorShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  26% {
+    transform: translateX(-2px);
+  }
+  52% {
+    transform: translateX(2px);
+  }
+  76% {
+    transform: translateX(-1px);
+  }
+}
+
+@keyframes errorEyes {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  48% {
+    transform: scaleY(0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

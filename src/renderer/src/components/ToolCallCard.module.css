@@ -33,14 +33,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
-  color: var(--primary);
-  background: var(--primary-soft);
-}
-
-.toolIcon svg {
-  width: 18px;
-  height: 18px;
+  flex: 0 0 auto;
 }
 
 .header div {

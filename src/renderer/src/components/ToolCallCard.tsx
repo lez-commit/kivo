@@ -1,7 +1,9 @@
-import { CheckCircle2, CircleDashed, ShieldAlert, Wrench, XCircle } from 'lucide-react'
+import { CheckCircle2, CircleDashed, ShieldAlert, XCircle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { ToolCallEvent } from '@shared/types'
 import clsx from '../lib/clsx'
 import { useAppStore } from '../store/appStore'
+import { KivoAvatar, type KivoAvatarState } from './brand/KivoAvatar'
 import styles from './ToolCallCard.module.css'
 
 const statusText: Record<ToolCallEvent['status'], string> = {
@@ -13,8 +15,28 @@ const statusText: Record<ToolCallEvent['status'], string> = {
   rejected: '已拒绝'
 }
 
-export function ToolCallCard({ tool }: { tool: ToolCallEvent }): React.JSX.Element {
+const activeToolStatuses = new Set<ToolCallEvent['status']>([
+  'pending',
+  'running'
+])
+
+const toolVisualStatuses = new Set<ToolCallEvent['status']>([
+  ...activeToolStatuses,
+  'awaiting-confirmation'
+])
+
+interface ToolCallCardProps {
+  tool: ToolCallEvent
+  animate?: boolean
+}
+
+export function ToolCallCard({ tool, animate = true }: ToolCallCardProps): React.JSX.Element {
+  const previousStatusRef = useRef(tool.status)
+  const feedbackTimerRef = useRef<number | undefined>(undefined)
+  const [feedbackState, setFeedbackState] = useState<Extract<KivoAvatarState, 'success' | 'error'>>()
   const confirmTool = useAppStore((state) => state.confirmTool)
+  const toolActive = activeToolStatuses.has(tool.status)
+  const avatarState: KivoAvatarState = toolVisualStatuses.has(tool.status) ? 'tool' : feedbackState ?? 'idle'
   const StatusIcon = tool.status === 'success'
     ? CheckCircle2
     : tool.status === 'error' || tool.status === 'rejected'
@@ -23,10 +45,54 @@ export function ToolCallCard({ tool }: { tool: ToolCallEvent }): React.JSX.Eleme
         ? ShieldAlert
         : CircleDashed
 
+  useEffect(() => {
+    const previousStatus = previousStatusRef.current
+    previousStatusRef.current = tool.status
+    if (feedbackTimerRef.current !== undefined) {
+      window.clearTimeout(feedbackTimerRef.current)
+      feedbackTimerRef.current = undefined
+    }
+
+    if (!animate) {
+      setFeedbackState(undefined)
+      return
+    }
+
+    if (toolActive) {
+      setFeedbackState(undefined)
+      return
+    }
+
+    const completedLiveTool = activeToolStatuses.has(previousStatus)
+    const nextFeedback = completedLiveTool && tool.status === 'success'
+      ? 'success'
+      : completedLiveTool && tool.status === 'error'
+        ? 'error'
+        : undefined
+    setFeedbackState(nextFeedback)
+    if (nextFeedback) {
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setFeedbackState(undefined)
+        feedbackTimerRef.current = undefined
+      }, nextFeedback === 'success' ? 480 : 320)
+    }
+
+    return () => {
+      if (feedbackTimerRef.current !== undefined) window.clearTimeout(feedbackTimerRef.current)
+    }
+  }, [animate, tool.status, toolActive])
+
   return (
     <section className={clsx(styles.card, styles[tool.status])} aria-label={`工具调用：${tool.toolName}`}>
       <div className={styles.header}>
-        <span className={styles.toolIcon}><Wrench aria-hidden="true" /></span>
+        <span className={styles.toolIcon}>
+          <KivoAvatar
+            state={avatarState}
+            size={34}
+            animated={animate && (toolActive || Boolean(feedbackState))}
+            decorative
+          />
+        </span>
         <div>
           <strong>{tool.toolName}</strong>
           <small>本地 MCP 工具</small>

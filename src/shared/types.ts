@@ -29,6 +29,7 @@ export interface Citation {
 
 export type MessageRole = 'user' | 'assistant' | 'tool'
 export type MessageStatus = 'complete' | 'streaming' | 'error' | 'stopped'
+export type ChatActivityPhase = 'reading' | 'thinking' | 'generating'
 
 export interface ChatMessage {
   id: string
@@ -139,6 +140,7 @@ export interface ChatRequest {
 
 export type ChatStreamEvent =
   | { type: 'start'; requestId: string; sessionId: string; message: ChatMessage }
+  | { type: 'activity'; requestId: string; sessionId: string; phase: ChatActivityPhase }
   | { type: 'token'; requestId: string; sessionId: string; messageId: string; token: string }
   | { type: 'tool'; requestId: string; sessionId: string; tool: ToolCallEvent }
   | { type: 'complete'; requestId: string; sessionId: string; message: ChatMessage }

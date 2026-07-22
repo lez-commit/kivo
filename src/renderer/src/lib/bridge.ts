@@ -3,6 +3,7 @@ import { assertValidSkillOutput } from '@shared/skill-output'
 import type {
   AppBootstrap,
   Artifact,
+  ChatActivityPhase,
   ChatMessage,
   ChatRequest,
   ChatSession,
@@ -146,6 +147,26 @@ const clearRequestTimers = (requestId: string): void => {
   requestTimers.delete(requestId)
 }
 
+const emitMockActivity = (request: ChatRequest, phase: ChatActivityPhase): void => {
+  emitChat({
+    type: 'activity',
+    requestId: request.requestId,
+    sessionId: request.sessionId,
+    phase
+  })
+}
+
+const beginMockActivity = (request: ChatRequest): void => {
+  const readsKnowledge = Boolean(request.knowledgeBaseId) &&
+    (request.mode === 'knowledge' || request.mode === 'smart' || Boolean(request.skillId))
+  if (readsKnowledge) {
+    emitMockActivity(request, 'reading')
+    schedule(request.requestId, () => emitMockActivity(request, 'thinking'), 45)
+    return
+  }
+  emitMockActivity(request, 'thinking')
+}
+
 const responseFor = (request: ChatRequest): string => {
   if (request.skillId === 'find-answer') {
     return '## 直接回答\n\n应先确认目标与约束，再以可验证、可追溯的方式推进。\n\n## 关键依据\n\n- 资料强调本地保存和来源追踪。\n- 对资料没有覆盖的信息，不应直接推断。\n\n## 来源\n\n- [来源 1] 示例资料.md'
@@ -195,6 +216,7 @@ const streamMockResponse = (request: ChatRequest): void => {
   const chunks = response.match(/[\s\S]{1,5}/g) ?? [response]
   chunks.forEach((token, index) => {
     schedule(request.requestId, () => {
+      if (index === 0) emitMockActivity(request, 'generating')
       emitChat({
         type: 'token',
         requestId: request.requestId,
@@ -268,6 +290,7 @@ const mockApi: DeskMindAPI = {
         }), 0)
         return { requestId: request.requestId }
       }
+      beginMockActivity(request)
       if (request.mode === 'tools') {
         const isWrite = /保存|写入|笔记/.test(request.content)
         const tool: ToolCallEvent = {
@@ -303,14 +326,16 @@ const mockApi: DeskMindAPI = {
     regenerate: async (sessionId, _messageId, requestId) => {
       const session = loadMockBootstrap().sessions.find((item) => item.id === sessionId)
       const userMessage = [...(session?.messages ?? [])].reverse().find((message) => message.role === 'user')
-      schedule(requestId, () => streamMockResponse({
+      const request: ChatRequest = {
         requestId,
         sessionId,
         content: userMessage?.content ?? '重新生成',
         mode: session?.mode ?? 'smart',
         knowledgeBaseId: session?.knowledgeBaseId,
         skillId: userMessage?.skillId as ChatRequest['skillId']
-      }), 90)
+      }
+      beginMockActivity(request)
+      schedule(requestId, () => streamMockResponse(request), 90)
       return { requestId }
     },
     onEvent: (callback) => {

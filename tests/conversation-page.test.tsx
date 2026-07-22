@@ -135,6 +135,122 @@ describe('ConversationPage', () => {
     expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/getSnapshot|Maximum update depth/)
   })
 
+  it('keeps historical avatars static and gives the active request the only complex animation', () => {
+    const requestId = 'request-avatar-state'
+    const avatarSession: ChatSession = {
+      ...session,
+      mode: 'knowledge',
+      messages: [
+        ...session.messages,
+        {
+          id: 'message-user-avatar',
+          sessionId: session.id,
+          role: 'user',
+          content: '读取资料',
+          createdAt: 3,
+          status: 'complete',
+          requestId
+        },
+        {
+          id: 'message-assistant-avatar',
+          sessionId: session.id,
+          role: 'assistant',
+          content: '',
+          createdAt: 4,
+          status: 'streaming',
+          requestId
+        }
+      ]
+    }
+    useAppStore.setState({
+      sessions: [avatarSession],
+      activeRequests: { [session.id]: requestId },
+      chatActivities: { [session.id]: { requestId, phase: 'reading' } },
+      toolCalls: []
+    })
+
+    const { container } = render(createElement(ConversationPage))
+    const historicalAvatar = container.querySelector('[data-kivo-avatar][data-state="idle"]')
+    const activeAvatar = container.querySelector('[data-kivo-avatar][data-state="reading"]')
+
+    expect(historicalAvatar?.getAttribute('data-animation')).toBe('static')
+    expect((historicalAvatar as HTMLElement | null)?.style.width).toBe('32px')
+    expect(activeAvatar?.getAttribute('data-animation')).toBe('reading')
+    expect((activeAvatar as HTMLElement | null)?.style.width).toBe('40px')
+    expect(screen.getByText('Kivo 正在读取资料')).toBeTruthy()
+
+    act(() => {
+      useAppStore.setState({
+        chatActivities: { [session.id]: { requestId, phase: 'thinking' } }
+      })
+    })
+    expect(container.querySelector('[data-kivo-avatar][data-state="thinking"]')?.getAttribute('data-animation')).toBe('thinking')
+    expect(screen.getByText('Kivo 正在思考')).toBeTruthy()
+
+    act(() => {
+      useAppStore.setState({
+        toolCalls: [{ ...toolCall, requestId, status: 'awaiting-confirmation' }]
+      })
+    })
+    expect(screen.getByText('Kivo 正在等待工具确认')).toBeTruthy()
+    expect(container.querySelectorAll('[data-animation="tool"]')).toHaveLength(0)
+
+    act(() => {
+      useAppStore.setState({
+        toolCalls: [{ ...toolCall, requestId, status: 'running' }]
+      })
+    })
+    expect(screen.getByText('Kivo 正在调用工具')).toBeTruthy()
+    expect(container.querySelectorAll('[data-animation="tool"]')).toHaveLength(1)
+  })
+
+  it('plays terminal avatar feedback once, then returns the message to a static avatar', () => {
+    vi.useFakeTimers()
+    const requestId = 'request-avatar-feedback'
+    const streamingSession: ChatSession = {
+      ...session,
+      messages: [
+        ...session.messages,
+        {
+          id: 'message-assistant-feedback',
+          sessionId: session.id,
+          role: 'assistant',
+          content: '正在完成',
+          createdAt: 3,
+          status: 'streaming',
+          requestId
+        }
+      ]
+    }
+    useAppStore.setState({
+      sessions: [streamingSession],
+      activeRequests: { [session.id]: requestId },
+      chatActivities: { [session.id]: { requestId, phase: 'generating' } },
+      toolCalls: []
+    })
+
+    const { container } = render(createElement(ConversationPage))
+    expect(container.querySelector('[data-state="generating"]')?.getAttribute('data-animation')).toBe('generating')
+
+    act(() => {
+      useAppStore.setState({
+        activeRequests: {},
+        chatActivities: {},
+        sessions: [{
+          ...streamingSession,
+          messages: streamingSession.messages.map((message) => message.requestId === requestId
+            ? { ...message, status: 'complete' as const }
+            : message)
+        }]
+      })
+    })
+
+    expect(container.querySelector('[data-state="success"]')?.getAttribute('data-animation')).toBe('success')
+    act(() => vi.advanceTimersByTime(520))
+    expect(container.querySelector('[data-state="success"]')).toBeNull()
+    expect(container.querySelectorAll('[data-animation="static"]')).not.toHaveLength(0)
+  })
+
   it('follows streaming updates immediately and only smooth-scrolls when generation finishes', () => {
     const streamingRequestId = 'request-streaming'
     const streamingSession: ChatSession = {

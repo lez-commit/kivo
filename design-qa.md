@@ -157,4 +157,74 @@ No remaining P0, P1, or P2 findings for Iteration 7.
 - `pnpm pack:mac`: passed after running outside the restricted sandbox required by electron-builder's local proxy/cache access.
 - `git diff --check`: passed.
 
+## Iteration 8: Dynamic Assistant Avatar
+
+### Comparison target
+
+- Source visual truth: `src/renderer/public/brand/kivo-logo.png`
+- Secondary layer reference: `/Users/lez/Downloads/ChatGPT Image 2026年7月22日 10_23_07.png` (checkerboard is baked into RGB pixels; not shipped)
+- Focused source-versus-render comparison: `design-qa-assets/logo-source-vs-implementation.png`
+- Browser-rendered implementation evidence:
+  - `design-qa-assets/welcome-1672x941.png`
+  - `design-qa-assets/welcome-1280x720.png`
+  - `design-qa-assets/workbench-1280x720.png`
+  - `design-qa-assets/conversation-history-1280x720.png`
+  - `design-qa-assets/conversation-thinking-1280x720.png`
+  - `design-qa-assets/conversation-dark-1280x720.png`
+- Viewports: 1672 × 941 and 1280 × 720
+- States reviewed: welcome idle, workbench idle, historical/static assistant, thinking/current assistant, light theme, dark theme
+
+### Full-view comparison evidence
+
+The welcome, workbench and conversation captures show that replacing the old icon with the layered avatar does not change the established page composition, composer position, sidebar width, message measure or responsive behavior. At 1280 × 720, persistent controls remain visible without overlap. At 1672 × 941, the brand lockup retains the existing centered scale and spacing.
+
+### Focused region comparison evidence
+
+`design-qa-assets/logo-source-vs-implementation.png` places the original PNG and the rendered `BrandLogo` in the same image at the same display width. The robot/wordmark ratio, antenna, ear placement, two vertical eyes, blue input mark, split navy/blue output path and inter-mark spacing are preserved. The wordmark remains the original raster asset; only the robot is replaced by the layered SVG required for state animation.
+
+### Required fidelity surfaces
+
+- Fonts and typography: unchanged by this task; the original raster wordmark remains in use, so its letterforms and blue `i` dot are preserved exactly.
+- Spacing and layout rhythm: the `BrandLogo` frame dimensions remain 310 × 95, 270 × 83 and 137 × 44. Message avatar wrappers stay 40 × 40, preventing text reflow when the inner avatar changes from active 40px to historical 32px.
+- Colors and tokens: light-mode navy/blue/white match the supplied brand values. Dark mode now separates shell and facial-detail tokens so the shell stays visible against `#10141c` while eyes and the output detail remain legible on the white face.
+- Image quality and asset fidelity: no screenshot, generated checkerboard image, GIF, video or canvas is shipped. The original wordmark asset is reused and the robot geometry is vector-based at every supported size.
+- Copy and content: readable state labels are present for reading, thinking, generating, tool execution and tool confirmation; the existing product copy and page hierarchy are unchanged.
+
+### Interaction and accessibility checks
+
+- Welcome → expanded workbench → historical conversation → new streamed response was exercised in the in-app browser.
+- The live request showed a single animated 40px Kivo avatar and visible `Kivo 正在思考` text; all historical 32px avatars remained static.
+- Tool-confirmation and all seven avatar state mappings are covered by component/page tests; the web mock's generating phase is too brief for a reliable screenshot, so its event-to-state transition is asserted in automated tests instead of claimed as visual evidence.
+- Decorative historical avatars are hidden from the accessibility tree; active states retain readable labels.
+- Reduced motion, document visibility, element visibility, compact mode and timer cleanup are covered by automated tests.
+- Browser console errors checked: none.
+
+### Comparison history
+
+#### Avatar QA Iteration 1
+
+- [P1] Dark-theme message avatars lost their navy shell against the app background.
+  - Fix: split shell and detail color variables, add an accessible dark-theme shell color, and keep brand-lockup overrides separate from standalone avatars.
+  - Post-fix evidence: `design-qa-assets/conversation-dark-1280x720.png`.
+- [P2] The left blue input mark was visibly lighter/thinner than the source when reduced to 32px.
+  - Fix: calibrate its vector stroke from 4.7 to 6.2 viewBox units without changing the path, eyes or output line.
+  - Post-fix evidence: `design-qa-assets/logo-source-vs-implementation.png` and `design-qa-assets/welcome-1280x720.png`.
+
+#### Avatar QA Final pass
+
+No actionable P0, P1 or P2 visual differences remain for the dynamic-avatar scope. Remaining raster-versus-browser antialiasing differences are expected and do not alter geometry or recognition.
+
+### Follow-up polish
+
+- P3: if the product later defines a dedicated dark-mode brand asset, replace the current dark-theme wordmark filter with that official asset rather than changing avatar geometry.
+
+### Iteration 8 Verification
+
+- `pnpm verify`: passed.
+- TypeScript: passed for main/preload and renderer configurations.
+- Vitest: 26 files, 134 tests passed.
+- Electron Vite production build: passed for main, preload, and renderer.
+- In-app browser: welcome, workbench, historical conversation, thinking, 1280 × 720, 1672 × 941, light theme and dark theme checked; no page console errors.
+- `git diff --check`: passed.
+
 final result: passed

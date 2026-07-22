@@ -3,6 +3,7 @@ import type {
   AppBootstrap,
   AppView,
   Artifact,
+  ChatActivityPhase,
   ChatMessage,
   ChatSession,
   ChatStreamEvent,
@@ -32,6 +33,11 @@ interface SendOptions {
   skillId?: SkillDefinition['id']
 }
 
+interface ChatActivityState {
+  requestId: string
+  phase: ChatActivityPhase
+}
+
 interface AppState {
   loading: boolean
   error?: string
@@ -47,6 +53,7 @@ interface AppState {
   selectedSkillId?: SkillDefinition['id']
   preferredMode: RunMode
   activeRequests: Record<string, string>
+  chatActivities: Record<string, ChatActivityState>
   toolCalls: ToolCallEvent[]
   importStates: Record<string, ImportState>
   initialize: () => Promise<void>
@@ -130,6 +137,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   settings: emptySettings,
   preferredMode: 'smart',
   activeRequests: {},
+  chatActivities: {},
   toolCalls: [],
   importStates: {},
 
@@ -327,18 +335,23 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     const shouldRename = session.title === '新对话' || session.messages.length === 0
     const nextTitle = value.length > 24 ? `${value.slice(0, 24)}…` : value
-    set((current) => ({
-      sessions: replaceSession(current.sessions, sessionId!, (item) => ({
-        ...item,
-        title: shouldRename ? nextTitle : item.title,
-        updatedAt: Date.now(),
-        messages: [...item.messages, userMessage]
-      })),
-      activeRequests: { ...current.activeRequests, [sessionId!]: requestId },
-      selectedSkillId: undefined,
-      view: 'chat',
-      error: undefined
-    }))
+    set((current) => {
+      const chatActivities = { ...current.chatActivities }
+      delete chatActivities[sessionId!]
+      return {
+        sessions: replaceSession(current.sessions, sessionId!, (item) => ({
+          ...item,
+          title: shouldRename ? nextTitle : item.title,
+          updatedAt: Date.now(),
+          messages: [...item.messages, userMessage]
+        })),
+        activeRequests: { ...current.activeRequests, [sessionId!]: requestId },
+        chatActivities,
+        selectedSkillId: undefined,
+        view: 'chat',
+        error: undefined
+      }
+    })
 
     if (shouldRename) void bridge.sessions.rename(sessionId, nextTitle).catch(() => undefined)
     try {
@@ -371,13 +384,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     const targetIndex = session?.messages.findIndex((item) => item.id === message.id) ?? -1
     if (!session || message.role !== 'assistant' || targetIndex < 0) return
     const requestId = uid()
-    set((state) => ({
-      sessions: replaceSession(state.sessions, sessionId, (session) => ({
-        ...session,
-        messages: session.messages.slice(0, targetIndex)
-      })),
-      activeRequests: { ...state.activeRequests, [sessionId]: requestId }
-    }))
+    set((state) => {
+      const chatActivities = { ...state.chatActivities }
+      delete chatActivities[sessionId]
+      return {
+        sessions: replaceSession(state.sessions, sessionId, (session) => ({
+          ...session,
+          messages: session.messages.slice(0, targetIndex)
+        })),
+        activeRequests: { ...state.activeRequests, [sessionId]: requestId },
+        chatActivities
+      }
+    })
     try {
       await bridge.chat.regenerate(sessionId, message.id, requestId)
     } catch (error) {
@@ -408,6 +426,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       }))
       return
     }
+    if (event.type === 'activity') {
+      set((state) => ({
+        chatActivities: {
+          ...state.chatActivities,
+          [event.sessionId]: { requestId: event.requestId, phase: event.phase }
+        }
+      }))
+      return
+    }
     if (event.type === 'token') {
       set((state) => ({
         sessions: updateMessage(state.sessions, event.sessionId, event.messageId, (message) => ({
@@ -430,10 +457,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (event.type === 'complete') {
       set((state) => {
         const requests = { ...state.activeRequests }
+        const activities = { ...state.chatActivities }
         delete requests[event.sessionId]
+        if (activities[event.sessionId]?.requestId === event.requestId) delete activities[event.sessionId]
         return {
           sessions: updateMessage(state.sessions, event.sessionId, event.message.id, () => event.message),
-          activeRequests: requests
+          activeRequests: requests,
+          chatActivities: activities
         }
       })
       return
@@ -441,7 +471,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (event.type === 'stopped') {
       set((state) => {
         const requests = { ...state.activeRequests }
+        const activities = { ...state.chatActivities }
         delete requests[event.sessionId]
+        if (activities[event.sessionId]?.requestId === event.requestId) delete activities[event.sessionId]
         return {
           sessions: replaceSession(state.sessions, event.sessionId, (session) => ({
             ...session,
@@ -451,14 +483,17 @@ export const useAppStore = create<AppState>((set, get) => ({
                 : message
             )
           })),
-          activeRequests: requests
+          activeRequests: requests,
+          chatActivities: activities
         }
       })
       return
     }
     set((state) => {
       const requests = { ...state.activeRequests }
+      const activities = { ...state.chatActivities }
       delete requests[event.sessionId]
+      if (activities[event.sessionId]?.requestId === event.requestId) delete activities[event.sessionId]
       const hasMessage = event.messageId && state.sessions.some((session) => session.messages.some((message) => message.id === event.messageId))
       const errorMessage: ChatMessage = {
         id: event.messageId ?? uid(),
@@ -473,7 +508,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         sessions: hasMessage
           ? updateMessage(state.sessions, event.sessionId, event.messageId!, (message) => ({ ...message, status: 'error', content: event.error }))
           : replaceSession(state.sessions, event.sessionId, (session) => ({ ...session, messages: [...session.messages, errorMessage] })),
-        activeRequests: requests
+        activeRequests: requests,
+        chatActivities: activities
       }
     })
   },

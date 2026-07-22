@@ -97,23 +97,19 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--primary);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.assistantAvatar svg {
-  width: 18px;
-  height: 18px;
+  width: 40px;
+  height: 40px;
 }
 
 .messageBody {
   min-width: 0;
-  max-width: calc(100% - 47px);
+  max-width: calc(100% - 53px);
+}
+
+.activityStatus {
+  margin: 7px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .cursor {
@@ -264,27 +260,10 @@
 .thinking {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 13px;
   color: var(--text-secondary);
   font-size: 13px;
 }
-
-.thinking > svg {
-  width: 18px;
-  height: 18px;
-  color: var(--primary);
-}
-
-.thinking i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  animation: bounce 1s infinite alternate;
-}
-
-.thinking i:nth-of-type(2) { animation-delay: 150ms; }
-.thinking i:nth-of-type(3) { animation-delay: 300ms; }
 
 .composerDock {
   position: relative;
@@ -306,10 +285,6 @@
 
 @keyframes blink {
   50% { opacity: 0; }
-}
-
-@keyframes bounce {
-  to { transform: translateY(-4px); }
 }
 
 @media (max-height: 760px) {

@@ -8,9 +8,11 @@ describe('BrandLogo asset resolution', () => {
   afterEach(cleanup)
 
   it('uses a page-relative URL in both web and packaged renderers', () => {
-    render(<BrandLogo />)
+    const { container } = render(<BrandLogo />)
 
-    const source = screen.getByRole('img', { name: 'Kivo' }).getAttribute('src')
+    expect(screen.getByRole('img', { name: 'Kivo' })).toBeTruthy()
+    expect(container.querySelector('[data-kivo-avatar]')).toBeTruthy()
+    const source = container.querySelector('img')?.getAttribute('src')
     expect(source).toBe('./brand/kivo-logo.png')
     expect(new URL(source!, 'http://localhost:4173/').href).toBe(
       'http://localhost:4173/brand/kivo-logo.png'

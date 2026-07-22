@@ -6,6 +6,8 @@
 }
 
 .frame {
+  --avatar-size: 115px;
+
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -14,24 +16,59 @@
   flex: 0 0 auto;
 }
 
-.image {
-  display: block;
-  width: 100%;
+.avatar {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--avatar-size) !important;
+  height: var(--avatar-size) !important;
+  transform: translateY(-50%);
+}
+
+.wordmark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 54.7%;
   height: 100%;
-  object-fit: contain;
+  overflow: hidden;
+}
+
+.wordmarkImage {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: block;
+  width: 182.82%;
+  max-width: none;
+  height: auto;
+  transform: translateY(-50%);
   user-select: none;
 }
 
-:global(html[data-theme='dark']) .image {
+:global(html[data-theme='dark']) .avatar {
+  --kivo-blue: #5d83ff;
+  --kivo-face: #ffffff;
+  --kivo-shell: #6178ad;
+  --kivo-detail: #09152f;
+
+  filter: none;
+}
+
+:global(html[data-theme='dark']) .wordmarkImage {
   filter: brightness(5.5) saturate(0.35) contrast(0.9) drop-shadow(0 0 10px rgba(79, 124, 255, 0.14));
 }
 
 .sidebar {
+  --avatar-size: 51px;
+
   width: 137px;
   height: 44px;
 }
 
 .compact {
+  --avatar-size: 18px;
+
   width: 48px;
   height: 28px;
 }
@@ -92,6 +129,8 @@
 @media (max-width: 1300px), (max-height: 800px) {
   .welcome,
   .workbench {
+    --avatar-size: 100px;
+
     width: 270px;
     height: 83px;
   }
@@ -100,6 +139,8 @@
 @media (max-width: 720px), (max-height: 680px) {
   .welcome,
   .workbench {
+    --avatar-size: 93px;
+
     width: 250px;
     height: 77px;
   }

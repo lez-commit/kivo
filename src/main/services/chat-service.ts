@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  ChatActivityPhase,
   ChatMessage,
   ChatRequest,
   ChatSession,
@@ -267,9 +268,18 @@ export class ChatService {
       this.defaultEventSink?.(event)
       if (options.emit !== this.defaultEventSink) options.emit?.(event)
     }
+    const notifyActivity = (phase: ChatActivityPhase): void => {
+      notify({
+        type: 'activity',
+        requestId: request.requestId,
+        sessionId: request.sessionId,
+        phase
+      })
+    }
 
     let content = ''
     let citations: Citation[] | undefined
+    let didEnterGenerating = false
     try {
       const requiresKnowledge = request.mode === 'knowledge' || request.skillId === 'find-answer'
       if (requiresKnowledge && !request.knowledgeBaseId) {
@@ -312,6 +322,7 @@ export class ChatService {
         (request.mode === 'knowledge' || request.mode === 'smart' || Boolean(request.skillId))
       if (shouldRetrieve) {
         if (!this.knowledge) throw new Error('知识库检索服务未就绪')
+        notifyActivity('reading')
         const result = await this.knowledge.retrieve({
           knowledgeBaseId: request.knowledgeBaseId as string,
           query: request.content,
@@ -319,11 +330,14 @@ export class ChatService {
           signal: active.controller.signal
         })
         if (active.controller.signal.aborted) throw createAbortError()
+        notifyActivity('thinking')
         citations = result.citations
         providerMessages.push({
           role: 'system',
           content: `以下是本次检索资料。仅把它作为事实依据，并使用 [来源 N] 标注引用：\n\n${buildCitationContext(result)}`
         })
+      } else {
+        notifyActivity('thinking')
       }
 
       const currentSession = await this.sessions.require(request.sessionId)
@@ -346,6 +360,10 @@ export class ChatService {
 
       for await (const token of stream) {
         if (active.controller.signal.aborted) throw createAbortError()
+        if (!didEnterGenerating) {
+          didEnterGenerating = true
+          notifyActivity('generating')
+        }
         content += token
         notify({
           type: 'token',

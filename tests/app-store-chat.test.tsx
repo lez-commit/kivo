@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChatMessage, ChatSession } from '../src/shared/types'
+import type { ChatMessage, ChatSession, ChatStreamEvent } from '../src/shared/types'
 import { bridge } from '../src/renderer/src/lib/bridge'
 import { useAppStore } from '../src/renderer/src/store/appStore'
 
@@ -107,6 +107,78 @@ describe('chat state consistency', () => {
 
     expect(useAppStore.getState().sessions[0]?.messages).toEqual([firstQuestion])
     expect(regenerate).toHaveBeenCalledWith(sessionId, firstAnswer.id, expect.any(String))
+  })
+
+  it('keeps transient activity isolated by both sessionId and requestId', () => {
+    const secondSessionId = '33333333-3333-4333-8333-333333333333'
+    const firstRequestId = '44444444-4444-4444-8444-444444444444'
+    const secondRequestId = '55555555-5555-4555-8555-555555555555'
+    useAppStore.setState({
+      sessions: [sessionWith([]), { ...sessionWith([]), id: secondSessionId }],
+      activeRequests: {
+        [sessionId]: firstRequestId,
+        [secondSessionId]: secondRequestId
+      },
+      chatActivities: {}
+    })
+
+    useAppStore.getState().handleChatEvent({
+      type: 'activity',
+      requestId: secondRequestId,
+      sessionId,
+      phase: 'reading'
+    })
+    expect(useAppStore.getState().chatActivities).toEqual({})
+
+    useAppStore.getState().handleChatEvent({
+      type: 'activity',
+      requestId: firstRequestId,
+      sessionId,
+      phase: 'reading'
+    })
+    useAppStore.getState().handleChatEvent({
+      type: 'activity',
+      requestId: secondRequestId,
+      sessionId: secondSessionId,
+      phase: 'thinking'
+    })
+
+    expect(useAppStore.getState().chatActivities).toEqual({
+      [sessionId]: { requestId: firstRequestId, phase: 'reading' },
+      [secondSessionId]: { requestId: secondRequestId, phase: 'thinking' }
+    })
+  })
+
+  it('clears transient activity on complete, stopped, and error without persisting it to messages', () => {
+    const requestId = '66666666-6666-4666-8666-666666666666'
+    const terminalTypes = ['complete', 'stopped', 'error'] as const
+
+    for (const terminalType of terminalTypes) {
+      useAppStore.setState({
+        sessions: [sessionWith([])],
+        activeRequests: { [sessionId]: requestId },
+        chatActivities: { [sessionId]: { requestId, phase: 'generating' } }
+      })
+      let event: ChatStreamEvent
+      if (terminalType === 'complete') {
+        event = {
+          type: 'complete',
+          requestId,
+          sessionId,
+          message: { ...message('assistant-complete', 'assistant', '完成'), requestId }
+        }
+      } else if (terminalType === 'stopped') {
+        event = { type: 'stopped', requestId, sessionId, messageId: 'assistant-stopped' }
+      } else {
+        event = { type: 'error', requestId, sessionId, error: '失败' }
+      }
+
+      useAppStore.getState().handleChatEvent(event)
+
+      expect(useAppStore.getState().activeRequests).toEqual({})
+      expect(useAppStore.getState().chatActivities).toEqual({})
+      expect(useAppStore.getState().sessions[0]?.messages.every((item) => !('phase' in item))).toBe(true)
+    }
   })
 
   it.each([

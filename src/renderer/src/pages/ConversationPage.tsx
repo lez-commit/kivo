@@ -5,13 +5,13 @@ import {
   Copy,
   Database,
   RefreshCw,
-  RotateCcw,
-  Sparkles
+  RotateCcw
 } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ChatMessage, Citation } from '@shared/types'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ChatMessage, Citation, ToolCallEvent } from '@shared/types'
 import { bridge } from '../lib/bridge'
 import { Composer } from '../components/Composer'
+import { KivoAvatar, type KivoAvatarState } from '../components/brand/KivoAvatar'
 import { MarkdownMessage } from '../components/MarkdownMessage'
 import { SidebarExpandButton } from '../components/SidebarExpandButton'
 import { ToolCallCard } from '../components/ToolCallCard'
@@ -19,6 +19,34 @@ import { useAppStore } from '../store/appStore'
 import styles from './ConversationPage.module.css'
 
 const AUTO_SCROLL_THRESHOLD = 96
+
+const activeToolStatuses: ReadonlySet<ToolCallEvent['status']> = new Set(['pending', 'running'])
+const visibleToolStatuses: ReadonlySet<ToolCallEvent['status']> = new Set(['pending', 'awaiting-confirmation', 'running'])
+
+const activityText: Record<Extract<KivoAvatarState, 'reading' | 'thinking' | 'generating' | 'tool'>, string> = {
+  reading: 'Kivo 正在读取资料',
+  thinking: 'Kivo 正在思考',
+  generating: 'Kivo 正在生成回答',
+  tool: 'Kivo 正在调用工具'
+}
+
+const avatarAriaLabel: Record<KivoAvatarState, string> = {
+  idle: 'Kivo AI 助手',
+  reading: 'Kivo 正在读取资料',
+  thinking: 'Kivo 正在思考',
+  generating: 'Kivo 正在生成回答',
+  tool: 'Kivo 正在调用工具',
+  success: 'Kivo 已完成回答',
+  error: 'Kivo 回答失败'
+}
+
+type AvatarFeedback = Extract<KivoAvatarState, 'success' | 'error'>
+
+interface AvatarVisualState {
+  state: KivoAvatarState
+  animated: boolean
+  text: string
+}
 
 function CitationList({ citations }: { citations: Citation[] }): React.JSX.Element {
   return (
@@ -103,6 +131,7 @@ export function ConversationPage(): React.JSX.Element | null {
   const allToolCalls = useAppStore((state) => state.toolCalls)
   const activeSessionId = useAppStore((state) => state.activeSessionId)
   const activeRequests = useAppStore((state) => state.activeRequests)
+  const chatActivity = useAppStore((state) => activeSessionId ? state.chatActivities[activeSessionId] : undefined)
   const sendMessage = useAppStore((state) => state.sendMessage)
   const retryLast = useAppStore((state) => state.retryLast)
   const sidebarCollapsed = useAppStore((state) => state.sidebarCollapsed)
@@ -111,7 +140,56 @@ export function ConversationPage(): React.JSX.Element | null {
     [allToolCalls, activeSessionId]
   )
 
-  const isStreaming = Boolean(session && activeRequests[session.id])
+  const activeRequestId = session ? activeRequests[session.id] : undefined
+  const isStreaming = Boolean(activeRequestId)
+  const [avatarFeedback, setAvatarFeedback] = useState<{
+    sessionId: string
+    requestId: string
+    state: AvatarFeedback
+  }>()
+  const feedbackTimerRef = useRef<number | null>(null)
+  const previousActiveRequestRef = useRef({ sessionId: activeSessionId, requestId: activeRequestId })
+
+  const clearAvatarFeedback = (): void => {
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current)
+      feedbackTimerRef.current = null
+    }
+    setAvatarFeedback(undefined)
+  }
+
+  useEffect(() => {
+    const previous = previousActiveRequestRef.current
+    previousActiveRequestRef.current = { sessionId: activeSessionId, requestId: activeRequestId }
+
+    if (previous.sessionId !== activeSessionId || activeRequestId) {
+      clearAvatarFeedback()
+      return
+    }
+    if (!session || !previous.requestId) return
+
+    const terminalMessage = [...session.messages].reverse().find((message) =>
+      message.role === 'assistant' &&
+      message.requestId === previous.requestId &&
+      (message.status === 'complete' || message.status === 'error')
+    )
+    if (!terminalMessage) return
+
+    const feedbackState: AvatarFeedback = terminalMessage.status === 'error' ? 'error' : 'success'
+    setAvatarFeedback({
+      sessionId: session.id,
+      requestId: previous.requestId,
+      state: feedbackState
+    })
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setAvatarFeedback(undefined)
+      feedbackTimerRef.current = null
+    }, feedbackState === 'success' ? 520 : 340)
+  }, [activeRequestId, activeSessionId, session])
+
+  useEffect(() => () => {
+    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current)
+  }, [])
 
   useLayoutEffect(() => {
     if (!session) return
@@ -177,6 +255,21 @@ export function ConversationPage(): React.JSX.Element | null {
     shouldFollowOutputRef.current = distanceFromBottom <= AUTO_SCROLL_THRESHOLD
   }
 
+  const resolveActiveVisual = (requestId: string, relatedTools: ToolCallEvent[]): AvatarVisualState => {
+    const visibleTool = relatedTools.find((tool) => visibleToolStatuses.has(tool.status))
+    if (visibleTool) {
+      const toolRunning = activeToolStatuses.has(visibleTool.status)
+      return {
+        state: 'tool',
+        animated: toolRunning,
+        text: toolRunning ? activityText.tool : 'Kivo 正在等待工具确认'
+      }
+    }
+
+    const phase = chatActivity?.requestId === requestId ? chatActivity.phase : 'thinking'
+    return { state: phase, animated: true, text: activityText[phase] }
+  }
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -196,12 +289,37 @@ export function ConversationPage(): React.JSX.Element | null {
         <div ref={messagesRef} className={styles.messages}>
           {session.messages.map((message) => {
             const relatedTools = toolCalls.filter((tool) => tool.requestId === message.requestId)
+            const isActiveAssistant = message.role === 'assistant' && message.requestId === activeRequestId
+            const feedbackState = !activeRequestId &&
+              avatarFeedback?.sessionId === session.id &&
+              avatarFeedback.requestId === message.requestId
+              ? avatarFeedback.state
+              : undefined
+            const avatarVisual = isActiveAssistant && message.requestId
+              ? resolveActiveVisual(message.requestId, relatedTools)
+              : feedbackState
+                ? { state: feedbackState, animated: true, text: avatarAriaLabel[feedbackState] }
+                : { state: 'idle' as const, animated: false, text: avatarAriaLabel.idle }
+            const currentAvatar = isActiveAssistant || Boolean(feedbackState)
             return (
               <div key={message.id}>
                 <article className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>
-                  {message.role === 'assistant' && <span className={styles.assistantAvatar}><Sparkles aria-hidden="true" /></span>}
+                  {message.role === 'assistant' && (
+                    <span className={styles.assistantAvatar} data-active={currentAvatar || undefined}>
+                      <KivoAvatar
+                        state={avatarVisual.state}
+                        size={currentAvatar ? 40 : 32}
+                        animated={avatarVisual.animated}
+                        ariaLabel={avatarAriaLabel[avatarVisual.state]}
+                        decorative={!currentAvatar}
+                      />
+                    </span>
+                  )}
                   <div className={styles.messageBody}>
                     {message.role === 'assistant' ? <MarkdownMessage content={message.content} /> : <p>{message.content}</p>}
+                    {isActiveAssistant && !message.content && (
+                      <p className={styles.activityStatus} role="status">{avatarVisual.text}</p>
+                    )}
                     {message.status === 'streaming' && <span className={styles.cursor} aria-label="正在生成" />}
                     {message.status === 'stopped' && <small className={styles.stopped}>已停止生成</small>}
                     {message.status === 'error' && (
@@ -213,13 +331,26 @@ export function ConversationPage(): React.JSX.Element | null {
                     {message.role === 'assistant' && message.status !== 'streaming' && message.content && <MessageActions message={message} />}
                   </div>
                 </article>
-                {message.role === 'user' && relatedTools.map((tool) => <ToolCallCard key={tool.toolCallId} tool={tool} />)}
+                {message.role === 'user' && relatedTools.map((tool) => (
+                  <ToolCallCard key={tool.toolCallId} tool={tool} animate={false} />
+                ))}
               </div>
             )
           })}
-          {isStreaming && !session.messages.some((message) => message.status === 'streaming') && (
-            <div className={styles.thinking}><Sparkles aria-hidden="true" /><span>Kivo 正在思考</span><i /><i /><i /></div>
-          )}
+          {activeRequestId && !session.messages.some((message) => message.role === 'assistant' && message.requestId === activeRequestId) && (() => {
+            const visual = resolveActiveVisual(activeRequestId, toolCalls.filter((tool) => tool.requestId === activeRequestId))
+            return (
+              <div className={styles.thinking} role="status">
+                <KivoAvatar
+                  state={visual.state}
+                  size={40}
+                  animated={visual.animated}
+                  ariaLabel={avatarAriaLabel[visual.state]}
+                />
+                <span>{visual.text}</span>
+              </div>
+            )
+          })()}
         </div>
       </div>
 
