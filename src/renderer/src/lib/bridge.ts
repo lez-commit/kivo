@@ -129,10 +129,21 @@ export const saveMockBootstrap = (bootstrap: AppBootstrap): void => {
 type ChatListener = (event: ChatStreamEvent) => void
 type ProgressListener = (event: ImportProgressEvent) => void
 
+interface PendingMockTool {
+  request: ChatRequest
+  tool: ToolCallEvent
+  emitted: boolean
+}
+
 const chatListeners = new Set<ChatListener>()
 const progressListeners = new Set<ProgressListener>()
 const requestTimers = new Map<string, number[]>()
-const pendingTools = new Map<string, ToolCallEvent>()
+const activeMockRequests = new Map<string, ChatRequest>()
+const pendingTools = new Map<string, PendingMockTool>()
+const WEB_MOCK_PHASE_HOLD_MS = 600
+const WEB_MOCK_TOOL_HOLD_MS = 700
+const WEB_MOCK_GENERATING_HOLD_MS = 480
+const WEB_MOCK_TOKEN_INTERVAL_MS = 34
 
 const emitChat = (event: ChatStreamEvent): void => chatListeners.forEach((listener) => listener(event))
 const emitProgress = (event: ImportProgressEvent): void => progressListeners.forEach((listener) => listener(event))
@@ -147,6 +158,43 @@ const clearRequestTimers = (requestId: string): void => {
   requestTimers.delete(requestId)
 }
 
+const isActiveMockRequest = (request: ChatRequest): boolean => {
+  const active = activeMockRequests.get(request.requestId)
+  return active?.sessionId === request.sessionId
+}
+
+const finishMockRequest = (request: ChatRequest): void => {
+  clearRequestTimers(request.requestId)
+  const active = activeMockRequests.get(request.requestId)
+  if (active?.sessionId === request.sessionId) activeMockRequests.delete(request.requestId)
+}
+
+const emitMockTool = (state: PendingMockTool, tool: ToolCallEvent): void => {
+  state.tool = tool
+  state.emitted = true
+  emitChat({
+    type: 'tool',
+    requestId: state.request.requestId,
+    sessionId: state.request.sessionId,
+    tool
+  })
+}
+
+const cancelPendingTools = (requestId: string, sessionId: string): void => {
+  for (const [toolCallId, state] of pendingTools) {
+    if (state.request.requestId !== requestId || state.request.sessionId !== sessionId) continue
+    pendingTools.delete(toolCallId)
+    if (!state.emitted) continue
+    emitMockTool(state, {
+      ...state.tool,
+      status: 'rejected',
+      result: undefined,
+      error: '请求已停止，工具未执行',
+      finishedAt: Date.now()
+    })
+  }
+}
+
 const emitMockActivity = (request: ChatRequest, phase: ChatActivityPhase): void => {
   emitChat({
     type: 'activity',
@@ -156,15 +204,16 @@ const emitMockActivity = (request: ChatRequest, phase: ChatActivityPhase): void 
   })
 }
 
-const beginMockActivity = (request: ChatRequest): void => {
+const beginMockActivity = (request: ChatRequest): number => {
   const readsKnowledge = Boolean(request.knowledgeBaseId) &&
     (request.mode === 'knowledge' || request.mode === 'smart' || Boolean(request.skillId))
   if (readsKnowledge) {
     emitMockActivity(request, 'reading')
-    schedule(request.requestId, () => emitMockActivity(request, 'thinking'), 45)
-    return
+    schedule(request.requestId, () => emitMockActivity(request, 'thinking'), WEB_MOCK_PHASE_HOLD_MS)
+    return WEB_MOCK_PHASE_HOLD_MS * 2
   }
   emitMockActivity(request, 'thinking')
+  return WEB_MOCK_PHASE_HOLD_MS
 }
 
 const responseFor = (request: ChatRequest): string => {
@@ -198,9 +247,10 @@ const mockCitation = (): Citation => ({
   chunkIndex: 2
 })
 
-const streamMockResponse = (request: ChatRequest): void => {
+const streamMockResponse = (request: ChatRequest, responseOverride?: string): void => {
+  if (!isActiveMockRequest(request)) return
   const messageId = uid()
-  const response = responseFor(request)
+  const response = responseOverride ?? responseFor(request)
   const message: ChatMessage = {
     id: messageId,
     sessionId: request.sessionId,
@@ -212,11 +262,11 @@ const streamMockResponse = (request: ChatRequest): void => {
     skillId: request.skillId
   }
   emitChat({ type: 'start', requestId: request.requestId, sessionId: request.sessionId, message })
+  emitMockActivity(request, 'generating')
 
   const chunks = response.match(/[\s\S]{1,5}/g) ?? [response]
   chunks.forEach((token, index) => {
     schedule(request.requestId, () => {
-      if (index === 0) emitMockActivity(request, 'generating')
       emitChat({
         type: 'token',
         requestId: request.requestId,
@@ -224,7 +274,7 @@ const streamMockResponse = (request: ChatRequest): void => {
         messageId,
         token
       })
-    }, 90 + index * 34)
+    }, WEB_MOCK_GENERATING_HOLD_MS + index * WEB_MOCK_TOKEN_INTERVAL_MS)
   })
   schedule(request.requestId, () => {
     const citations = request.mode === 'knowledge' || request.skillId === 'find-answer' ? [mockCitation()] : undefined
@@ -234,8 +284,70 @@ const streamMockResponse = (request: ChatRequest): void => {
       sessionId: request.sessionId,
       message: { ...message, content: response, status: 'complete', citations }
     })
-    clearRequestTimers(request.requestId)
-  }, 130 + chunks.length * 34)
+    finishMockRequest(request)
+  }, WEB_MOCK_GENERATING_HOLD_MS + chunks.length * WEB_MOCK_TOKEN_INTERVAL_MS + 40)
+}
+
+const startMockRequest = (request: ChatRequest): void => {
+  activeMockRequests.set(request.requestId, request)
+  if ((request.mode === 'knowledge' || request.skillId === 'find-answer') && !request.knowledgeBaseId) {
+    schedule(request.requestId, () => {
+      if (!isActiveMockRequest(request)) return
+      emitChat({
+        type: 'error',
+        requestId: request.requestId,
+        sessionId: request.sessionId,
+        error: '资料问答需要先选择知识库'
+      })
+      finishMockRequest(request)
+    }, 0)
+    return
+  }
+
+  const preludeDelay = beginMockActivity(request)
+  if (request.mode !== 'tools') {
+    schedule(request.requestId, () => streamMockResponse(request), preludeDelay)
+    return
+  }
+
+  const isWrite = /保存|写入|笔记/.test(request.content)
+  const tool: ToolCallEvent = {
+    id: uid(),
+    requestId: request.requestId,
+    sessionId: request.sessionId,
+    toolCallId: uid(),
+    toolName: isWrite ? 'save_note' : 'get_system_info',
+    args: isWrite
+      ? { title: 'Kivo 笔记', content: request.content }
+      : {},
+    status: isWrite ? 'awaiting-confirmation' : 'running',
+    startedAt: Date.now()
+  }
+  const toolState: PendingMockTool = { request, tool, emitted: false }
+  pendingTools.set(tool.toolCallId, toolState)
+
+  schedule(request.requestId, () => {
+    const current = pendingTools.get(tool.toolCallId)
+    if (current !== toolState || !isActiveMockRequest(request)) return
+    emitMockTool(toolState, toolState.tool)
+  }, preludeDelay)
+
+  // Side-effect tools stay behind the confirmation gate until the user explicitly
+  // allows or rejects them. Read-only tools can continue automatically.
+  if (isWrite) return
+
+  schedule(request.requestId, () => {
+    const current = pendingTools.get(tool.toolCallId)
+    if (current !== toolState || !isActiveMockRequest(request)) return
+    emitMockTool(toolState, {
+      ...toolState.tool,
+      status: 'success',
+      result: { platform: navigator.platform },
+      finishedAt: Date.now()
+    })
+    pendingTools.delete(tool.toolCallId)
+    streamMockResponse(request)
+  }, preludeDelay + WEB_MOCK_TOOL_HOLD_MS)
 }
 
 const mockApi: DeskMindAPI = {
@@ -281,46 +393,15 @@ const mockApi: DeskMindAPI = {
   },
   chat: {
     send: async (request) => {
-      if ((request.mode === 'knowledge' || request.skillId === 'find-answer') && !request.knowledgeBaseId) {
-        schedule(request.requestId, () => emitChat({
-          type: 'error',
-          requestId: request.requestId,
-          sessionId: request.sessionId,
-          error: '资料问答需要先选择知识库'
-        }), 0)
-        return { requestId: request.requestId }
-      }
-      beginMockActivity(request)
-      if (request.mode === 'tools') {
-        const isWrite = /保存|写入|笔记/.test(request.content)
-        const tool: ToolCallEvent = {
-          id: uid(),
-          requestId: request.requestId,
-          sessionId: request.sessionId,
-          toolCallId: uid(),
-          toolName: isWrite ? 'save_note' : 'get_system_info',
-          args: isWrite
-            ? { title: 'Kivo 笔记', content: request.content }
-            : {},
-          status: isWrite ? 'awaiting-confirmation' : 'running',
-          startedAt: Date.now()
-        }
-        schedule(request.requestId, () => emitChat({ type: 'tool', requestId: request.requestId, sessionId: request.sessionId, tool }), 120)
-        if (isWrite) pendingTools.set(tool.toolCallId, tool)
-        else {
-          schedule(request.requestId, () => emitChat({
-            type: 'tool',
-            requestId: request.requestId,
-            sessionId: request.sessionId,
-            tool: { ...tool, status: 'success', result: { platform: navigator.platform }, finishedAt: Date.now() }
-          }), 650)
-        }
-      }
-      schedule(request.requestId, () => streamMockResponse(request), request.mode === 'tools' ? 780 : 90)
+      startMockRequest(request)
       return { requestId: request.requestId }
     },
     stop: async (requestId, sessionId) => {
+      const request = activeMockRequests.get(requestId)
+      if (!request || request.sessionId !== sessionId) return
       clearRequestTimers(requestId)
+      cancelPendingTools(requestId, sessionId)
+      activeMockRequests.delete(requestId)
       emitChat({ type: 'stopped', requestId, sessionId, messageId: '' })
     },
     regenerate: async (sessionId, _messageId, requestId) => {
@@ -334,8 +415,7 @@ const mockApi: DeskMindAPI = {
         knowledgeBaseId: session?.knowledgeBaseId,
         skillId: userMessage?.skillId as ChatRequest['skillId']
       }
-      beginMockActivity(request)
-      schedule(requestId, () => streamMockResponse(request), 90)
+      startMockRequest(request)
       return { requestId }
     },
     onEvent: (callback) => {
@@ -469,21 +549,47 @@ const mockApi: DeskMindAPI = {
       return { ...state, tools: state.tools.map((tool) => tool.name === name ? { ...tool, enabled } : tool) }
     },
     confirm: async (requestId, toolCallId, allowed) => {
-      const tool = pendingTools.get(toolCallId)
-      if (!tool) return
-      emitChat({
-        type: 'tool',
-        requestId,
-        sessionId: tool.sessionId,
-        tool: {
-          ...tool,
-          status: allowed ? 'success' : 'rejected',
-          result: allowed ? { saved: true, path: '成果/Kivo 笔记.md' } : undefined,
-          error: allowed ? undefined : '用户已拒绝执行',
+      const state = pendingTools.get(toolCallId)
+      if (
+        !state ||
+        state.request.requestId !== requestId ||
+        !state.emitted ||
+        state.tool.status !== 'awaiting-confirmation' ||
+        !isActiveMockRequest(state.request)
+      ) return
+
+      if (!allowed) {
+        emitMockTool(state, {
+          ...state.tool,
+          status: 'rejected',
+          result: undefined,
+          error: '用户已拒绝执行',
           finishedAt: Date.now()
-        }
+        })
+        pendingTools.delete(toolCallId)
+        streamMockResponse(state.request, '工具 `save_note` 未执行：你拒绝了本次保存操作。笔记内容没有写入任何位置。')
+        return
+      }
+
+      emitMockTool(state, {
+        ...state.tool,
+        status: 'running',
+        error: undefined,
+        startedAt: Date.now()
       })
-      pendingTools.delete(toolCallId)
+      schedule(requestId, () => {
+        const current = pendingTools.get(toolCallId)
+        if (current !== state || state.tool.status !== 'running' || !isActiveMockRequest(state.request)) return
+        emitMockTool(state, {
+          ...state.tool,
+          status: 'success',
+          result: { saved: true, path: '成果/Kivo 笔记.md' },
+          error: undefined,
+          finishedAt: Date.now()
+        })
+        pendingTools.delete(toolCallId)
+        streamMockResponse(state.request, '已完成 `save_note` 工具调用，笔记已保存到 Kivo 成果目录。你可以继续追问或调整内容。')
+      }, WEB_MOCK_TOOL_HOLD_MS)
     }
   }
 }

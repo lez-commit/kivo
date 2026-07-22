@@ -1,4 +1,4 @@
-import { CheckCircle2, Eye, EyeOff, FolderOpen, LoaderCircle, Save, XCircle } from 'lucide-react'
+import { CheckCircle2, Eye, EyeOff, FolderOpen, LoaderCircle, MonitorSmartphone, Save, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ProviderConfig, PublicSettings, TestConnectionResult } from '@shared/types'
 import { bridge } from '../lib/bridge'
@@ -15,6 +15,7 @@ interface ProviderEditorProps {
   showKey: boolean
   result?: TestConnectionResult
   testing: boolean
+  previewMode: boolean
   onConfig: (config: ProviderConfig) => void
   onApiKey: (value: string) => void
   onToggleKey: () => void
@@ -26,9 +27,9 @@ function ProviderEditor(props: ProviderEditorProps): React.JSX.Element {
     <section className={styles.provider}>
       <div className={styles.providerTitle}>
         <div><h2>{props.title}</h2><p>{props.description}</p></div>
-        <button type="button" className={common.secondaryButton} disabled={props.testing} onClick={props.onTest}>
+        <button type="button" className={common.secondaryButton} disabled={props.testing || props.previewMode} onClick={props.onTest}>
           {props.testing ? <LoaderCircle className={styles.spin} aria-hidden="true" /> : null}
-          {props.testing ? '测试中' : '测试连接'}
+          {props.testing ? '测试中' : props.previewMode ? '请在 App 内测试' : '测试连接'}
         </button>
       </div>
       {props.result && (
@@ -47,14 +48,21 @@ function ProviderEditor(props: ProviderEditorProps): React.JSX.Element {
           <input className={common.input} value={props.config.model} onChange={(event) => props.onConfig({ ...props.config, model: event.target.value })} placeholder="model-name" />
         </label>
         <label className={common.field}>
-          <span>API Key {props.config.hasApiKey && <small>已安全保存</small>}</span>
+          <span>API Key {!props.previewMode && props.config.hasApiKey && <small>已安全保存</small>}</span>
           <span className={styles.secretInput}>
-            <input type={props.showKey ? 'text' : 'password'} value={props.apiKey} onChange={(event) => props.onApiKey(event.target.value)} placeholder={props.config.hasApiKey ? '留空则不更改' : '输入 API Key'} autoComplete="new-password" />
-            <button type="button" aria-label={props.showKey ? '隐藏 API Key' : '显示 API Key'} title={props.showKey ? '隐藏 API Key' : '显示 API Key'} onClick={props.onToggleKey}>
+            <input
+              type={props.showKey ? 'text' : 'password'}
+              value={props.apiKey}
+              onChange={(event) => props.onApiKey(event.target.value)}
+              placeholder={props.previewMode ? '请在 Kivo App 中配置' : props.config.hasApiKey ? '留空则不更改' : '输入 API Key'}
+              autoComplete="new-password"
+              disabled={props.previewMode}
+            />
+            <button type="button" disabled={props.previewMode} aria-label={props.showKey ? '隐藏 API Key' : '显示 API Key'} title={props.showKey ? '隐藏 API Key' : '显示 API Key'} onClick={props.onToggleKey}>
               {props.showKey ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
             </button>
           </span>
-          <small>密钥仅发送到主进程并使用系统安全存储加密</small>
+          <small>{props.previewMode ? '网页预览不会读取、保存或测试真实密钥' : '密钥仅发送到主进程并使用系统安全存储加密'}</small>
         </label>
       </div>
     </section>
@@ -62,6 +70,7 @@ function ProviderEditor(props: ProviderEditorProps): React.JSX.Element {
 }
 
 export function SettingsPage(): React.JSX.Element {
+  const previewMode = bridge.isMock
   const settings = useAppStore((state) => state.settings)
   const saveSettings = useAppStore((state) => state.saveSettings)
   const testConnection = useAppStore((state) => state.testConnection)
@@ -119,6 +128,15 @@ export function SettingsPage(): React.JSX.Element {
         actions={<button type="button" className={common.primaryButton} onClick={() => void save()}>{saved ? <CheckCircle2 aria-hidden="true" /> : <Save aria-hidden="true" />}{saved ? '已保存' : '保存设置'}</button>}
       />
       <div className={common.content}>
+        {previewMode && (
+          <aside className={styles.previewNotice} role="note">
+            <MonitorSmartphone aria-hidden="true" />
+            <div>
+              <strong>当前是网页演示环境</strong>
+              <p>这里仅用于检查界面和交互，不会连接真实模型。API Key 请只在 Kivo App 的设置页中填写。</p>
+            </div>
+          </aside>
+        )}
         <div className={styles.settings}>
           <ProviderEditor
             title="聊天模型"
@@ -128,6 +146,7 @@ export function SettingsPage(): React.JSX.Element {
             showKey={showChatKey}
             result={results.chat}
             testing={testing === 'chat'}
+            previewMode={previewMode}
             onConfig={(chat) => setForm((current) => ({ ...current, chat }))}
             onApiKey={(value) => { setChatKey(value); setChatKeyTouched(true) }}
             onToggleKey={() => setShowChatKey((value) => !value)}
@@ -141,6 +160,7 @@ export function SettingsPage(): React.JSX.Element {
             showKey={showEmbeddingKey}
             result={results.embedding}
             testing={testing === 'embedding'}
+            previewMode={previewMode}
             onConfig={(embedding) => setForm((current) => ({ ...current, embedding }))}
             onApiKey={(value) => { setEmbeddingKey(value); setEmbeddingKeyTouched(true) }}
             onToggleKey={() => setShowEmbeddingKey((value) => !value)}

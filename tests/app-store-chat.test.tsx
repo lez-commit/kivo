@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChatMessage, ChatSession, ChatStreamEvent } from '../src/shared/types'
+import type { ChatMessage, ChatSession, ChatStreamEvent, ToolCallEvent } from '../src/shared/types'
 import { bridge } from '../src/renderer/src/lib/bridge'
 import { useAppStore } from '../src/renderer/src/store/appStore'
 
@@ -179,6 +179,59 @@ describe('chat state consistency', () => {
       expect(useAppStore.getState().chatActivities).toEqual({})
       expect(useAppStore.getState().sessions[0]?.messages.every((item) => !('phase' in item))).toBe(true)
     }
+  })
+
+  it('adds explicit stopped feedback when generation ends before an assistant message starts', () => {
+    const requestId = '77777777-7777-4777-8777-777777777777'
+    const userMessage = { ...message('user-early-stop', 'user', '先停一下'), requestId }
+    useAppStore.setState({
+      sessions: [sessionWith([userMessage])],
+      activeRequests: { [sessionId]: requestId },
+      chatActivities: { [sessionId]: { requestId, phase: 'thinking' } }
+    })
+
+    useAppStore.getState().handleChatEvent({
+      type: 'stopped',
+      requestId,
+      sessionId,
+      messageId: ''
+    })
+
+    const stoppedMessage = useAppStore.getState().sessions[0]?.messages.at(-1)
+    expect(stoppedMessage).toMatchObject({
+      role: 'assistant',
+      content: '',
+      status: 'stopped',
+      requestId
+    })
+    expect(useAppStore.getState().activeRequests).toEqual({})
+    expect(useAppStore.getState().chatActivities).toEqual({})
+  })
+
+  it('ignores a stale confirmation after the request has stopped instead of restoring executing state', async () => {
+    const requestId = '88888888-8888-4888-8888-888888888888'
+    const awaitingTool: ToolCallEvent = {
+      id: 'tool-event-stale',
+      requestId,
+      sessionId,
+      toolCallId: 'tool-call-stale',
+      toolName: 'save_note',
+      args: { title: '笔记', content: '内容' },
+      status: 'awaiting-confirmation'
+    }
+    useAppStore.setState({
+      activeRequests: {},
+      toolCalls: [{ ...awaitingTool, status: 'rejected', error: '请求已停止，工具未执行' }]
+    })
+    const confirm = vi.spyOn(bridge.tools, 'confirm')
+
+    await useAppStore.getState().confirmTool(awaitingTool, true)
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(useAppStore.getState().toolCalls[0]).toMatchObject({
+      status: 'rejected',
+      error: '请求已停止，工具未执行'
+    })
   })
 
   it.each([

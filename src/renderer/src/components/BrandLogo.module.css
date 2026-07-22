@@ -136,7 +136,7 @@
   }
 }
 
-@media (max-width: 720px), (max-height: 680px) {
+@media (max-width: 720px) {
   .welcome,
   .workbench {
     --avatar-size: 93px;

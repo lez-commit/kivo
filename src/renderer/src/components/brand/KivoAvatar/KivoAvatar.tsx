@@ -140,10 +140,16 @@ function KivoAvatarComponent({
             data-layer="scan-line"
             x="18.5"
             y="31.5"
-            width="2.2"
+            width="14"
             height="59.3"
-            rx="1.1"
+            rx="7"
           />
+        </g>
+
+        <g className={styles.thinkingDots} data-layer="thinking-dots">
+          <circle className={styles.thinkingDot} cx="55" cy="43.5" r="2.4" />
+          <circle className={styles.thinkingDot} cx="64" cy="43.5" r="2.4" />
+          <circle className={styles.thinkingDot} cx="73" cy="43.5" r="2.4" />
         </g>
 
         <path
@@ -187,6 +193,12 @@ function KivoAvatarComponent({
             d="m88.4 80.1 9.3-9.2h10.5"
             pathLength="100"
           />
+        </g>
+
+        <g className={styles.generatingDots} data-layer="generating-dots">
+          <circle className={styles.generatingDot} cx="91.5" cy="77" r="2.2" />
+          <circle className={styles.generatingDot} cx="98" cy="71" r="2.2" />
+          <circle className={styles.generatingDot} cx="107" cy="71" r="2.2" />
         </g>
 
         <rect

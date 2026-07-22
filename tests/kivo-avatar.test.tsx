@@ -120,6 +120,10 @@ describe('KivoAvatar', () => {
     expect(container.querySelector('[data-layer="input-mark"]')).not.toBeNull()
     expect(container.querySelector('[data-layer="output-base-path"]')).not.toBeNull()
     expect(container.querySelector('[data-layer="output-blue-path"]')).not.toBeNull()
+    expect(container.querySelector('[data-layer="scan-line"]')).not.toBeNull()
+    expect(container.querySelector('[data-layer="thinking-dots"]')?.children).toHaveLength(3)
+    expect(container.querySelector('[data-layer="generating-dots"]')?.children).toHaveLength(3)
+    expect(container.querySelector('[data-layer="tool-progress"]')).not.toBeNull()
   })
 
   it.each<KivoAvatarState>([

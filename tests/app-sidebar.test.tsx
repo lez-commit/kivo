@@ -93,6 +93,19 @@ describe('AppSidebar', () => {
     expect(container.querySelector('button[aria-label="收起侧边栏"]')).toBe(collapseButton)
   })
 
+  it('lets the compact drawer backdrop close the same sidebar tree', () => {
+    const { container } = render(<AppSidebar />)
+    const sidebar = screen.getByRole('complementary', { name: '主导航' })
+    const backdrop = screen.getByRole('button', { name: '关闭侧边栏' })
+
+    fireEvent.click(backdrop)
+
+    expect(sidebar.getAttribute('aria-hidden')).toBe('true')
+    expect(sidebar.hasAttribute('inert')).toBe(true)
+    expect(container.querySelector('aside')).toBe(sidebar)
+    expect(screen.queryByRole('button', { name: '关闭侧边栏' })).toBeNull()
+  })
+
   it('places product navigation above conversation history without duplicating shortcut tasks', () => {
     render(<AppSidebar />)
     const navigation = screen.getByRole('navigation', { name: '功能导航' })

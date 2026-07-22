@@ -9,7 +9,7 @@ describe('mock chat activity events', () => {
     vi.useRealTimers()
   })
 
-  it('mirrors reading, thinking, and a single pre-token generating phase', async () => {
+  it('holds reading, thinking, and generating long enough to be perceived before tokens', async () => {
     vi.useFakeTimers()
     const events: ChatStreamEvent[] = []
     const unsubscribe = bridge.chat.onEvent((event) => events.push(event))
@@ -23,6 +23,23 @@ describe('mock chat activity events', () => {
     })
 
     expect(events.map((event) => event.type === 'activity' ? event.phase : event.type)).toEqual(['reading'])
+
+    await vi.advanceTimersByTimeAsync(599)
+    expect(events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])).toEqual(['reading'])
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])).toEqual(['reading', 'thinking'])
+
+    await vi.advanceTimersByTimeAsync(600)
+    expect(events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])).toEqual(['reading', 'thinking', 'generating'])
+    expect(events.some((event) => event.type === 'token')).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(479)
+    expect(events.some((event) => event.type === 'token')).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(events.some((event) => event.type === 'token')).toBe(true)
+
     await vi.runAllTimersAsync()
     unsubscribe()
 
@@ -33,6 +50,40 @@ describe('mock chat activity events', () => {
     expect(phases).toEqual(['reading', 'thinking', 'generating'])
     expect(phases.filter((phase) => phase === 'generating')).toHaveLength(1)
     expect(generatingIndex).toBeLessThan(events.findIndex((event) => event.type === 'token'))
+    expect(events.at(-1)?.type).toBe('complete')
+  })
+
+  it('holds the tool phase between thinking and generation in the browser mock', async () => {
+    vi.useFakeTimers()
+    const events: ChatStreamEvent[] = []
+    const unsubscribe = bridge.chat.onEvent((event) => events.push(event))
+
+    await bridge.chat.send({
+      requestId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      sessionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      content: '读取系统信息',
+      mode: 'tools'
+    })
+
+    expect(events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])).toEqual(['thinking'])
+    await vi.advanceTimersByTimeAsync(599)
+    expect(events.some((event) => event.type === 'tool')).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(events.find((event) => event.type === 'tool')).toMatchObject({
+      type: 'tool',
+      tool: { status: 'running' }
+    })
+
+    await vi.advanceTimersByTimeAsync(699)
+    expect(events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])).toEqual(['thinking'])
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(events.flatMap((event) => event.type === 'activity' ? [event.phase] : [])).toEqual(['thinking', 'generating'])
+    expect(events.some((event) => event.type === 'token')).toBe(false)
+
+    await vi.runAllTimersAsync()
+    unsubscribe()
     expect(events.at(-1)?.type).toBe('complete')
   })
 })

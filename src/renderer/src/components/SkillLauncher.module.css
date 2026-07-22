@@ -154,7 +154,7 @@
   }
 }
 
-@media (max-width: 720px), (max-height: 680px) {
+@media (max-width: 720px) {
   .pills {
     width: min(100%, 600px);
     gap: 6px;
@@ -188,5 +188,11 @@
 
   .arrow {
     display: none;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 721px) {
+  .pills button {
+    min-height: 34px;
   }
 }

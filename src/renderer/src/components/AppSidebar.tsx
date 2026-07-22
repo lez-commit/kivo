@@ -432,6 +432,14 @@ export function AppSidebar(): React.JSX.Element {
         </div>
         </div>
       </aside>
+      {!collapsed && (
+        <button
+          type="button"
+          className={styles.mobileBackdrop}
+          aria-label="关闭侧边栏"
+          onClick={collapseSidebar}
+        />
+      )}
       {menuSessionId && menuSession && sessionMenuPosition && createPortal(
         <div
           id={sessionMenuId}

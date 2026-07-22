@@ -65,12 +65,27 @@
 .scanLine {
   fill: var(--kivo-soft-blue);
   opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.thinkingDots,
+.generatingDots {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.thinkingDot,
+.generatingDot {
+  fill: var(--kivo-blue);
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .toolProgress {
   fill: none;
   stroke: var(--kivo-blue);
-  stroke-width: 1.15;
+  stroke-width: 3.2;
   stroke-linecap: round;
   opacity: 0;
 }
@@ -96,28 +111,61 @@
 }
 
 .stateReading .inputMark {
-  transform: translateX(2.4px);
+  transform: translateX(4px);
 }
 
 .stateReading .eyes {
-  transform: translateX(-1px);
+  transform: translateX(-2.6px);
+}
+
+.stateReading .scanLine {
+  opacity: 0.46;
+  transform: translateX(39px);
 }
 
 .stateThinking .leftEye {
-  transform: translateX(1px);
+  transform: translate(3.2px, -1.8px);
 }
 
 .stateThinking .rightEye {
-  transform: translateX(-1px);
+  transform: translate(-3.2px, 1.8px);
+}
+
+.stateThinking .thinkingDots {
+  opacity: 1;
+}
+
+.stateThinking .thinkingDot:nth-child(1) {
+  opacity: 0.42;
+}
+
+.stateThinking .thinkingDot:nth-child(2) {
+  opacity: 0.7;
+}
+
+.stateThinking .antennaDot {
+  fill: var(--kivo-blue);
 }
 
 .stateGenerating .eyes {
-  transform: translateX(1px);
+  transform: translateX(2.5px);
+}
+
+.stateGenerating .generatingDots {
+  opacity: 1;
+}
+
+.stateGenerating .outputBlue {
+  stroke-width: 5.4;
 }
 
 .stateTool .toolProgress {
-  stroke-dasharray: 18 82;
-  opacity: 1;
+  stroke-dasharray: 21 79;
+  opacity: 0.94;
+}
+
+.stateTool .antennaDot {
+  fill: var(--kivo-blue);
 }
 
 .stateSuccess:not(.motion) .outputGroup {
@@ -165,6 +213,18 @@
   animation: antennaThink 1.2s ease-in-out infinite;
 }
 
+.stateThinking.motion .thinkingDot {
+  animation: thinkingDot 1.2s ease-in-out infinite;
+}
+
+.stateThinking.motion .thinkingDot:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.stateThinking.motion .thinkingDot:nth-child(3) {
+  animation-delay: 280ms;
+}
+
 .stateGenerating.motion .outputBase,
 .stateGenerating.motion .outputBlue {
   stroke-dasharray: 100;
@@ -174,6 +234,18 @@
 
 .stateGenerating.motion .outputBlue {
   animation-delay: 90ms;
+}
+
+.stateGenerating.motion .generatingDot {
+  animation: generatingDot 1.25s ease-in-out infinite;
+}
+
+.stateGenerating.motion .generatingDot:nth-child(2) {
+  animation-delay: 130ms;
+}
+
+.stateGenerating.motion .generatingDot:nth-child(3) {
+  animation-delay: 260ms;
 }
 
 .stateTool.motion .toolProgress {
@@ -229,11 +301,11 @@
 @keyframes readingInput {
   0%,
   100% {
-    transform: translateX(1.4px);
+    transform: translateX(2.4px);
   }
   44%,
   62% {
-    transform: translateX(2.8px);
+    transform: translateX(5.2px);
   }
 }
 
@@ -243,13 +315,13 @@
     opacity: 0;
   }
   12% {
-    opacity: 0.28;
+    opacity: 0.56;
   }
   82% {
-    opacity: 0.2;
+    opacity: 0.42;
   }
   100% {
-    transform: translateX(89px);
+    transform: translateX(78px);
     opacity: 0;
   }
 }
@@ -261,7 +333,7 @@
   }
   28%,
   58% {
-    transform: translateX(1px);
+    transform: translate(3.2px, -1.8px);
   }
 }
 
@@ -272,7 +344,7 @@
   }
   28%,
   58% {
-    transform: translateX(-1px);
+    transform: translate(-3.2px, 1.8px);
   }
 }
 
@@ -289,6 +361,20 @@
   58% {
     opacity: 0.92;
     transform: scale(1);
+  }
+}
+
+@keyframes thinkingDot {
+  0%,
+  18%,
+  100% {
+    opacity: 0.32;
+    transform: translateY(0);
+  }
+  42%,
+  62% {
+    opacity: 1;
+    transform: translateY(-2.4px);
   }
 }
 
@@ -309,6 +395,20 @@
   100% {
     stroke-dashoffset: 0;
     opacity: 0;
+  }
+}
+
+@keyframes generatingDot {
+  0%,
+  16%,
+  100% {
+    opacity: 0.18;
+    transform: translate(-3px, 3px) scale(0.72);
+  }
+  44%,
+  72% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
   }
 }
 

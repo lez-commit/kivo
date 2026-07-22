@@ -30,9 +30,9 @@
 }
 
 .compact {
-  width: min(100%, 900px);
-  min-height: 116px;
-  border-radius: 18px;
+  width: min(100%, 840px);
+  min-height: 98px;
+  border-radius: 16px;
 }
 
 .input {
@@ -53,9 +53,9 @@
 }
 
 .compact .input {
-  min-height: 60px;
-  padding: 16px 21px 4px;
-  font-size: 15px;
+  min-height: 48px;
+  padding: 13px 18px 2px;
+  font-size: 14px;
 }
 
 .input::placeholder {
@@ -127,8 +127,8 @@
 }
 
 .compact .controls {
-  min-height: 54px;
-  padding: 4px 12px 10px;
+  min-height: 48px;
+  padding: 2px 9px 7px;
 }
 
 .welcome .knowledgeRequired {
@@ -202,12 +202,12 @@
 
 .compact .knowledgeButton,
 .compact .modeButton {
-  height: 40px;
-  font-size: 14px;
+  height: 36px;
+  font-size: 13px;
 }
 
 .compact .modeButton {
-  min-width: 122px;
+  min-width: 110px;
 }
 
 .workbench .knowledgeButton,
@@ -247,8 +247,8 @@
 .compact .controls :global(button[aria-label='导入资料']),
 .compact .controls :global(button[aria-label='发送']),
 .compact .controls :global(button[aria-label='停止生成']) {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
 }
 
 .knowledgeMenu,
@@ -418,7 +418,7 @@
   }
 }
 
-@media (max-width: 720px), (max-height: 680px) {
+@media (max-width: 720px) {
   .welcome,
   .workbench {
     width: min(100%, 600px);
@@ -444,5 +444,24 @@
     min-width: 104px;
     padding-inline: 10px;
     font-size: 12px;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 721px) {
+  .welcome,
+  .workbench {
+    min-height: 126px;
+  }
+
+  .welcome .input,
+  .workbench .input {
+    min-height: 66px;
+    padding-top: 14px;
+  }
+
+  .welcome .controls,
+  .workbench .controls {
+    min-height: 50px;
+    padding-bottom: 8px;
   }
 }

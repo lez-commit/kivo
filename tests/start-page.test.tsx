@@ -38,6 +38,7 @@ describe('StartPage', () => {
     expect(input.value).toBe('保留这段草稿')
     expect(screen.getByRole('button', { name: '知识库：未选择' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: /你好，准备好探索你的\s*知识\s*了吗？/ })).toBeTruthy()
+    expect(screen.getByLabelText('当前为网页演示环境').textContent).toBe('网页演示')
   })
 
   it('keeps the full shortcut-task details reachable from the top launcher', () => {

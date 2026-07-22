@@ -15,6 +15,7 @@ import { KivoAvatar, type KivoAvatarState } from '../components/brand/KivoAvatar
 import { MarkdownMessage } from '../components/MarkdownMessage'
 import { SidebarExpandButton } from '../components/SidebarExpandButton'
 import { ToolCallCard } from '../components/ToolCallCard'
+import { WebPreviewBadge } from '../components/WebPreviewBadge'
 import { useAppStore } from '../store/appStore'
 import styles from './ConversationPage.module.css'
 
@@ -119,7 +120,7 @@ function MessageActions({ message }: { message: ChatMessage }): React.JSX.Elemen
 }
 
 export function ConversationPage(): React.JSX.Element | null {
-  const [draft, setDraft] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const scrollAreaRef = useRef<HTMLDivElement>(null)
   const messagesRef = useRef<HTMLDivElement>(null)
   const layoutScrollFrameRef = useRef<number | null>(null)
@@ -241,6 +242,20 @@ export function ConversationPage(): React.JSX.Element | null {
 
   if (!session) return null
 
+  const draft = drafts[session.id] ?? ''
+  const setDraft = (value: string): void => {
+    const sessionId = session.id
+    setDrafts((current) => {
+      if ((current[sessionId] ?? '') === value) return current
+      if (!value) {
+        const next = { ...current }
+        delete next[sessionId]
+        return next
+      }
+      return { ...current, [sessionId]: value }
+    })
+  }
+
   const send = (): void => {
     const value = draft.trim()
     if (!value) return
@@ -308,7 +323,7 @@ export function ConversationPage(): React.JSX.Element | null {
                     <span className={styles.assistantAvatar} data-active={currentAvatar || undefined}>
                       <KivoAvatar
                         state={avatarVisual.state}
-                        size={currentAvatar ? 40 : 32}
+                        size={36}
                         animated={avatarVisual.animated}
                         ariaLabel={avatarAriaLabel[avatarVisual.state]}
                         decorative={!currentAvatar}
@@ -343,7 +358,7 @@ export function ConversationPage(): React.JSX.Element | null {
               <div className={styles.thinking} role="status">
                 <KivoAvatar
                   state={visual.state}
-                  size={40}
+                  size={36}
                   animated={visual.animated}
                   ariaLabel={avatarAriaLabel[visual.state]}
                 />
@@ -356,7 +371,7 @@ export function ConversationPage(): React.JSX.Element | null {
 
       <div className={styles.composerDock}>
         <Composer value={draft} onChange={setDraft} onSend={send} variant="compact" autoFocus />
-        <p>资料索引保存在本机 · 工具执行前需要确认</p>
+        <p><WebPreviewBadge /><span>资料索引保存在本机 · 工具执行前需要确认</span></p>
       </div>
     </main>
   )

@@ -2,6 +2,37 @@
   max-width: 940px;
 }
 
+.previewNotice {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  max-width: 940px;
+  margin-bottom: 24px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+  border-radius: 11px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+}
+
+.previewNotice > svg {
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  color: var(--primary);
+}
+
+.previewNotice strong {
+  font-size: 13px;
+}
+
+.previewNotice p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .provider,
 .general {
   padding: 0 0 28px;

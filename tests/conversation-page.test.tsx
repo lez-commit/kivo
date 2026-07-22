@@ -135,7 +135,48 @@ describe('ConversationPage', () => {
     expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/getSnapshot|Maximum update depth/)
   })
 
-  it('keeps historical avatars static and gives the active request the only complex animation', () => {
+  it('keeps unsent composer drafts isolated by active session', () => {
+    const secondarySessionId = 'session-secondary'
+    const secondarySession: ChatSession = {
+      ...session,
+      id: secondarySessionId,
+      title: '第二个会话',
+      messages: session.messages.map((message, index) => ({
+        ...message,
+        id: `secondary-message-${index}`,
+        sessionId: secondarySessionId,
+        requestId: `secondary-request-${index}`
+      }))
+    }
+    render(createElement(ConversationPage))
+
+    const composer = screen.getByRole('textbox', { name: '输入问题或任务' }) as HTMLTextAreaElement
+    fireEvent.change(composer, { target: { value: '只属于第一个会话的草稿' } })
+    expect(composer.value).toBe('只属于第一个会话的草稿')
+
+    act(() => {
+      useAppStore.setState({
+        activeSessionId: secondarySessionId,
+        sessions: [session, secondarySession]
+      })
+    })
+
+    expect(screen.getByRole('heading', { name: '第二个会话' })).toBeTruthy()
+    expect(composer.value).toBe('')
+
+    fireEvent.change(composer, { target: { value: '只属于第二个会话的草稿' } })
+    act(() => {
+      useAppStore.setState({ activeSessionId: session.id })
+    })
+    expect(composer.value).toBe('只属于第一个会话的草稿')
+
+    act(() => {
+      useAppStore.setState({ activeSessionId: secondarySessionId })
+    })
+    expect(composer.value).toBe('只属于第二个会话的草稿')
+  })
+
+  it('keeps every conversation avatar at one stable size and gives the active request the only complex animation', () => {
     const requestId = 'request-avatar-state'
     const avatarSession: ChatSession = {
       ...session,
@@ -174,9 +215,9 @@ describe('ConversationPage', () => {
     const activeAvatar = container.querySelector('[data-kivo-avatar][data-state="reading"]')
 
     expect(historicalAvatar?.getAttribute('data-animation')).toBe('static')
-    expect((historicalAvatar as HTMLElement | null)?.style.width).toBe('32px')
+    expect((historicalAvatar as HTMLElement | null)?.style.width).toBe('36px')
     expect(activeAvatar?.getAttribute('data-animation')).toBe('reading')
-    expect((activeAvatar as HTMLElement | null)?.style.width).toBe('40px')
+    expect((activeAvatar as HTMLElement | null)?.style.width).toBe('36px')
     expect(screen.getByText('Kivo 正在读取资料')).toBeTruthy()
 
     act(() => {

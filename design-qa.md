@@ -227,4 +227,50 @@ No actionable P0, P1 or P2 visual differences remain for the dynamic-avatar scop
 - In-app browser: welcome, workbench, historical conversation, thinking, 1280 × 720, 1672 × 941, light theme and dark theme checked; no page console errors.
 - `git diff --check`: passed.
 
+## Iteration 9: Web-First Interaction And Responsive Polish
+
+### Scope and evidence
+
+- Scope: the Vite web preview only. Electron main/preload, provider configuration, and packaged applications were not changed or rebuilt in this iteration.
+- Visual source: `design-qa-assets/reference-workbench-1280x720.png`, resized proportionally from the user's current Kivo workbench reference.
+- Desktop evidence:
+  - `design-qa-assets/web-after-expanded-1280x720.png`
+  - `design-qa-assets/web-after-collapsed-1280x720.png`
+  - `design-qa-assets/web-after-chat-thinking-1280x720.png`
+  - `design-qa-assets/web-after-chat-generating-1280x720.png`
+  - `design-qa-assets/web-after-chat-complete-1280x720.png`
+  - `design-qa-assets/web-after-tool-awaiting-1280x720.png`
+- Narrow-window evidence:
+  - `design-qa-assets/web-after-welcome-600x720.png`
+  - `design-qa-assets/web-after-expanded-overlay-600x720.png`
+  - `design-qa-assets/web-after-collapsed-600x720.png`
+
+The older reference's centered import CTA, top-right utility buttons, large shortcut cards, and duplicate sidebar shortcut entry remain intentionally removed in accordance with the user's later direct feedback. Import stays in the Composer, utilities stay in navigation/user menus, product navigation stays above recent conversations, and shortcut tasks use compact pills.
+
+### Findings and fixes
+
+- [P1 fixed] At 600 × 720 an expanded 272 px flex sidebar previously reduced the main area to 328 px and clipped the Composer controls. Below 900 px the sidebar is now a fixed overlay drawer with a dismissible scrim. The closed main area measures 600 px, the Composer measures 568 px, and document scroll width remains 600 px.
+- [P1 fixed] Unsent text previously leaked between sessions because the conversation route reused one component-local draft. Drafts are now keyed by session id, and switching back restores only that session's own draft.
+- [P1 fixed] The web Mock displayed `save_note` confirmation but continued the answer without user input. Side-effect tools now remain behind the confirmation gate; allow, reject, no-action, stop, stale confirmation, and request/session isolation are covered by automated tests.
+- [P2 fixed] Stopping during reading/thinking now creates explicit stopped feedback and clears pending Mock tools instead of leaving a silent user-only message or stale confirmation.
+- [P2 fixed] Welcome/workbench and conversation surfaces now show a small `网页演示` badge in web Mock mode, while the native Electron renderer keeps the required local-security copy without exposing or accepting browser-side API keys.
+- [P2 fixed] Active and historical conversation avatars use one stable 36 px size. Reading, thinking, generating, tool, success, and error states remain visually distinct without reflow.
+
+### Interaction and accessibility checks
+
+- At 1280 × 720, sidebar expansion changes the available workspace and recenters the content, but Logo, Composer, typography, and control dimensions remain stable. The empty-workbench Composer remains 860 × 136 with the same vertical position before and after collapse.
+- At 600 × 720, the drawer overlays rather than compresses the main surface. The scrim exposes an accessible `关闭侧边栏` action, and the original sidebar tree remains mounted/inert when closed.
+- Streaming conversation, compact Composer, disabled/enabled send state, stop control, Markdown response actions, and automatic bottom placement were exercised in the rendered web UI.
+- The rendered tool flow was captured in the stable `需要确认` state with visible parameters and allow/reject actions. Browser control was interrupted before clicking the final allow action; allow/reject/no-action behavior is therefore supported by the new deterministic tests rather than claimed as screenshot evidence.
+- `prefers-reduced-motion`, keyboard focus labels, tooltips, and safe Markdown behavior continue to be covered by the existing global styles and automated tests.
+
+### Iteration 9 verification
+
+- `pnpm verify`: passed.
+- TypeScript: passed for main/preload and renderer configurations.
+- Vitest: 28 files, 145 tests passed.
+- Electron Vite production build: passed for main, preload, and renderer; 1885 renderer modules transformed.
+- `git diff --check`: passed.
+- Electron packaging: intentionally not run; App optimization and repackaging remain the next, separate phase after Web approval.
+
 final result: passed

@@ -477,11 +477,26 @@ export const useAppStore = create<AppState>((set, get) => ({
         return {
           sessions: replaceSession(state.sessions, event.sessionId, (session) => ({
             ...session,
-            messages: session.messages.map((message) =>
-              message.requestId === event.requestId && message.status === 'streaming'
-                ? { ...message, status: 'stopped' }
-                : message
+            messages: session.messages.some((message) =>
+              message.role === 'assistant' && message.requestId === event.requestId
             )
+              ? session.messages.map((message) =>
+                message.requestId === event.requestId && message.status === 'streaming'
+                  ? { ...message, status: 'stopped' }
+                  : message
+              )
+              : [
+                ...session.messages,
+                {
+                  id: event.messageId || uid(),
+                  sessionId: event.sessionId,
+                  role: 'assistant',
+                  content: '',
+                  createdAt: Date.now(),
+                  status: 'stopped',
+                  requestId: event.requestId
+                }
+              ]
           })),
           activeRequests: requests,
           chatActivities: activities
@@ -679,9 +694,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   confirmTool: async (tool, allowed) => {
-    set((state) => ({ toolCalls: state.toolCalls.map((item) => item.toolCallId === tool.toolCallId ? { ...item, status: allowed ? 'running' : 'rejected' } : item) }))
+    const current = get().toolCalls.find((item) => item.toolCallId === tool.toolCallId)
+    if (
+      !current ||
+      current.status !== 'awaiting-confirmation' ||
+      get().activeRequests[current.sessionId] !== current.requestId
+    ) return
     try {
-      await bridge.tools.confirm(tool.requestId, tool.toolCallId, allowed)
+      await bridge.tools.confirm(current.requestId, current.toolCallId, allowed)
     } catch (error) {
       set((state) => ({ toolCalls: state.toolCalls.map((item) => item.toolCallId === tool.toolCallId ? { ...item, status: 'error', error: error instanceof Error ? error.message : '执行失败' } : item) }))
     }

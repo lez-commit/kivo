@@ -5,6 +5,7 @@ import { Composer } from '../components/Composer'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { SkillLauncher } from '../components/SkillLauncher'
 import { TopBar } from '../components/TopBar'
+import { WebPreviewBadge } from '../components/WebPreviewBadge'
 import { useAppStore } from '../store/appStore'
 import styles from './StartPage.module.css'
 
@@ -52,7 +53,10 @@ export function StartPage({ state }: StartPageProps): React.JSX.Element {
         />
         <SkillLauncher variant="pills" className={styles.skills} />
       </section>
-      <footer className={styles.footer}><PrivacyNote shield={!welcome} /></footer>
+      <footer className={styles.footer}>
+        <WebPreviewBadge />
+        <PrivacyNote shield={!welcome} />
+      </footer>
     </main>
   )
 }
