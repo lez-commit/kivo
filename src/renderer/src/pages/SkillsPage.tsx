@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { SkillDefinition } from '@shared/types'
 import { PageHeader } from '../components/PageHeader'
+import { bridge } from '../lib/bridge'
 import { useAppStore } from '../store/appStore'
 import common from './FeaturePages.module.css'
 import styles from './SkillsPage.module.css'
@@ -16,9 +17,10 @@ const icons: Record<SkillDefinition['id'], LucideIcon> = {
 
 export function SkillsPage(): React.JSX.Element {
   const skills = useAppStore((state) => state.skills)
+  const availableSkills = bridge.isWeb ? skills.filter((skill) => skill.id !== 'find-answer') : skills
   const selectSkill = useAppStore((state) => state.selectSkill)
-  const [selectedId, setSelectedId] = useState<SkillDefinition['id']>('find-answer')
-  const selected = skills.find((skill) => skill.id === selectedId) ?? skills[0]
+  const [selectedId, setSelectedId] = useState<SkillDefinition['id']>(bridge.isWeb ? 'summarize-document' : 'find-answer')
+  const selected = availableSkills.find((skill) => skill.id === selectedId) ?? availableSkills[0]
 
   return (
     <main className={common.page}>
@@ -26,7 +28,7 @@ export function SkillsPage(): React.JSX.Element {
       <div className={common.content}>
         <div className={styles.grid}>
           <section className={styles.skillList} aria-label="快捷任务列表">
-            {skills.map((skill) => {
+            {availableSkills.map((skill) => {
               const Icon = icons[skill.id]
               return (
                 <button type="button" key={skill.id} className={selected?.id === skill.id ? styles.selected : undefined} onClick={() => setSelectedId(skill.id)}>

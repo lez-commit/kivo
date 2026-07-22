@@ -181,6 +181,52 @@ describe('chat state consistency', () => {
     }
   })
 
+  it('preserves partial streamed content when a request fails', () => {
+    const requestId = '67676767-6767-4767-8767-676767676767'
+    useAppStore.setState({
+      sessions: [sessionWith([{ ...message('partial', 'assistant', '已经生成的内容', 'streaming'), requestId }])],
+      activeRequests: { [sessionId]: requestId }
+    })
+
+    useAppStore.getState().handleChatEvent({
+      type: 'error',
+      requestId,
+      sessionId,
+      messageId: 'partial',
+      error: '网络连接中断'
+    })
+
+    expect(useAppStore.getState().sessions[0]?.messages[0]).toMatchObject({
+      status: 'error',
+      content: '已经生成的内容\n\n> 生成中断：网络连接中断'
+    })
+  })
+
+  it('clears request state when deleting a generating session', async () => {
+    const requestId = '68686868-6868-4868-8868-686868686868'
+    const remove = vi.spyOn(bridge.sessions, 'remove').mockResolvedValue(undefined)
+    useAppStore.setState({
+      activeRequests: { [sessionId]: requestId },
+      chatActivities: { [sessionId]: { requestId, phase: 'generating' } },
+      toolCalls: [{
+        id: 'tool-event',
+        requestId,
+        sessionId,
+        toolCallId: 'tool-call',
+        toolName: 'get_system_info',
+        args: {},
+        status: 'running'
+      }]
+    })
+
+    await useAppStore.getState().deleteSession(sessionId)
+
+    expect(remove).toHaveBeenCalledWith(sessionId)
+    expect(useAppStore.getState().activeRequests).toEqual({})
+    expect(useAppStore.getState().chatActivities).toEqual({})
+    expect(useAppStore.getState().toolCalls).toEqual([])
+  })
+
   it('adds explicit stopped feedback when generation ends before an assistant message starts', () => {
     const requestId = '77777777-7777-4777-8777-777777777777'
     const userMessage = { ...message('user-early-stop', 'user', '先停一下'), requestId }

@@ -12,7 +12,7 @@ import type {
 } from '../../shared/types'
 import { chatRequestSchema, chatStopSchema, idSchema } from '../../shared/schemas'
 import { assertValidSkillOutput } from '../../shared/skill-output'
-import { BUILTIN_SKILLS } from '../../shared/skills'
+import { BUILTIN_SKILLS, buildSkillSystemPrompt } from '../../shared/skills'
 import { SessionService } from './session-service'
 import {
   createAbortError,
@@ -308,12 +308,7 @@ export class ChatService {
       if (skill) {
         providerMessages.push({
           role: 'system',
-          content: [
-            `快捷任务：${skill.name}（模板版本 ${skill.version}）`,
-            skill.promptTemplate,
-            `请严格使用以下结构输出：${skill.outputSections.join('、')}`,
-            '每个章节都必须使用对应名称的 Markdown 二级标题（##），不得省略或改名。'
-          ].join('\n')
+          content: buildSkillSystemPrompt(skill)
         })
       }
 

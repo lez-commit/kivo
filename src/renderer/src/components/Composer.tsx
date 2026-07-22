@@ -2,6 +2,7 @@ import { ArrowUp, Check, ChevronDown, CircleAlert, CircleStop, Database, Papercl
 import { useEffect, useId, useRef, useState } from 'react'
 import type { RunMode } from '@shared/types'
 import clsx from '../lib/clsx'
+import { bridge } from '../lib/bridge'
 import { useAppStore } from '../store/appStore'
 import { IconButton } from './IconButton'
 import styles from './Composer.module.css'
@@ -69,16 +70,24 @@ export function Composer({
   const setKnowledgeBase = useAppStore((state) => state.setKnowledgeBase)
   const navigate = useAppStore((state) => state.navigate)
   const stopGeneration = useAppStore((state) => state.stopGeneration)
+  const webMode = bridge.isWeb
 
   const contextualSession = variant === 'welcome' ? undefined : session
-  const mode = contextualSession?.mode ?? preferredMode
-  const selectedMode = modeOptions.find((option) => option.value === mode) ?? modeOptions[0]!
+  const requestedMode = contextualSession?.mode ?? preferredMode
+  const mode = webMode && requestedMode !== 'smart' && requestedMode !== 'chat' ? 'smart' : requestedMode
+  const availableModes = webMode ? modeOptions.filter((option) => option.value === 'smart' || option.value === 'chat') : modeOptions
+  const selectedMode = availableModes.find((option) => option.value === mode) ?? availableModes[0]!
   const selectedKnowledge = knowledgeBases.find((item) => item.id === contextualSession?.knowledgeBaseId)
   const selectedSkill = skills.find((item) => item.id === selectedSkillId)
   const isSending = Boolean(activeSessionId && activeRequests[activeSessionId])
-  const requiresKnowledge = mode === 'knowledge' || selectedSkillId === 'find-answer'
+  const requiresKnowledge = !webMode && (mode === 'knowledge' || selectedSkillId === 'find-answer')
   const missingKnowledge = requiresKnowledge && !selectedKnowledge
   const canSend = Boolean(value.trim()) && !isSending && !missingKnowledge
+
+  useEffect(() => {
+    if (!webMode || requestedMode === 'smart' || requestedMode === 'chat') return
+    void setRunMode('smart')
+  }, [requestedMode, setRunMode, webMode])
 
   useEffect(() => {
     if (!knowledgeOpen) return
@@ -153,7 +162,7 @@ export function Composer({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
         className={styles.input}
-        placeholder={selectedSkill ? `输入内容，开始“${selectedSkill.name}”...` : '输入问题，粘贴网页链接，或拖入文件...'}
+        placeholder={selectedSkill ? `输入内容，开始“${selectedSkill.name}”...` : webMode ? '输入问题，开始对话...' : '输入问题，粘贴网页链接，或拖入文件...'}
         aria-label="输入问题或任务"
         aria-invalid={missingKnowledge}
         aria-describedby={missingKnowledge ? knowledgeHintId : undefined}
@@ -175,12 +184,13 @@ export function Composer({
         <div className={styles.leftControls}>
           <IconButton
             icon={variant === 'compact' ? Paperclip : Plus}
-            label="导入资料"
+            label={webMode ? '导入资料仅在桌面版可用' : '导入资料'}
             size={variant === 'compact' ? 'medium' : 'large'}
+            disabled={webMode}
             onClick={() => navigate('knowledge')}
           />
 
-          {variant !== 'welcome' && (
+          {variant !== 'welcome' && !webMode && (
             <div className={styles.popoverWrap}>
               <button
                 type="button"
@@ -258,7 +268,7 @@ export function Composer({
                 aria-label="选择运行模式"
                 onKeyDown={(event) => handlePopupNavigation(event, '[role="menuitemradio"]')}
               >
-                {modeOptions.map((option) => (
+                {availableModes.map((option) => (
                   <button
                     type="button"
                     role="menuitemradio"

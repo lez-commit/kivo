@@ -10,6 +10,7 @@ import { TopBar } from '../src/renderer/src/components/TopBar'
 import { ConversationPage } from '../src/renderer/src/pages/ConversationPage'
 import { X } from 'lucide-react'
 import { useAppStore } from '../src/renderer/src/store/appStore'
+import { bridge } from '../src/renderer/src/lib/bridge'
 
 const conversationSession: ChatSession = {
   id: 'sidebar-conversation',
@@ -32,6 +33,7 @@ const activateWithKeyboard = (button: HTMLElement, key: 'Enter' | ' '): void => 
 
 describe('AppSidebar', () => {
   beforeEach(() => {
+    bridge.isWeb = false
     useAppStore.setState({
       loading: false,
       view: 'knowledge',
@@ -42,6 +44,7 @@ describe('AppSidebar', () => {
   })
 
   afterEach(() => {
+    bridge.isWeb = true
     cleanup()
     useAppStore.setState(useAppStore.getInitialState(), true)
     vi.restoreAllMocks()

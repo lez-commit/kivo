@@ -14,6 +14,7 @@ Kivo 是 DeskMind 项目的桌面产品形态，一个本地优先的个人 AI �
 - 成果查看、编辑、复制、删除和 Markdown 导出
 - 内置 stdio MCP Server：列出文件、读取文本、保存笔记和系统信息
 - 写入工具执行前确认，工具最多运行 6 轮；没有 API Key 时使用本地演示 Provider
+- Web Beta 支持访客自带 DeepSeek 或阿里云百炼 Key 进行真实流式聊天
 
 ## 环境要求
 
@@ -33,13 +34,29 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-纯浏览器 UI 演示：
+Web Beta：
 
 ```bash
 pnpm dev:web
 ```
 
-`dev:web` 使用浏览器内的 Mock Bridge 和 `localStorage`，适合快速检查布局与交互；文件选择、系统安全存储、本地 MCP 和 Electron 数据目录只能在 `pnpm dev` 中验证。
+打开“设置”，填写聊天 Base URL、模型名称和 API Key 后即可连接真实模型。Web 端目前仅允许以下 OpenAI-compatible 接口：
+
+- DeepSeek：`https://api.deepseek.com` 或 `https://api.deepseek.com/v1`
+- 阿里云百炼：`https://dashscope.aliyuncs.com/compatible-mode/v1`
+
+Web API Key 只保留在当前页面内存，刷新或关闭页面后清除，不会写入 `localStorage`、Git 或 Kivo 服务端。会话和成果仍保存在访客浏览器的 `localStorage`。浏览器无法提供 Electron `safeStorage` 同等级保护，页面运行期间浏览器扩展和开发者工具仍可能访问密钥。
+
+Web Beta 当前提供真实流式聊天、停止生成、会话管理、三个无需知识库的快捷任务和本地成果；文件/网页知识库、Embedding、本地 MCP、系统信息和授权目录仍是 Electron App 能力。
+
+Web 生产构建与本地预览：
+
+```bash
+pnpm build:web
+pnpm preview:web
+```
+
+静态产物写入 `dist-web/`。推送 `main` 后，[GitHub Pages workflow](.github/workflows/deploy-pages.yml) 会自动构建并发布 Web Beta。
 
 ## 资源使用策略
 
@@ -69,6 +86,8 @@ pnpm verify
 - `out/preload/index.cjs`：沙箱兼容的安全 preload bridge
 - `out/renderer/`：React Renderer
 
+独立 Web 产物位于 `dist-web/`，不依赖 Electron 主进程。
+
 ## 打包
 
 当前 macOS 架构的 `.app` 目录包：
@@ -93,7 +112,7 @@ pnpm pack:win
 
 2026-07-21 至 2026-07-22 在 Apple Silicon macOS 上完成：
 
-- `pnpm verify` 通过：TypeScript 类型检查成功，Vitest 24 个测试文件、111 项测试全部成功，Electron Vite 生产构建成功生成 Renderer、主进程和 preload。
+- `pnpm verify` 通过：TypeScript 类型检查成功，Vitest 30 个测试文件、170 项测试全部成功；Electron 与独立 Web 生产构建均成功。
 - 长对话滚动 QA 通过：使用 `ResizeObserver` 修复消息布局增高后的底部跟随，最终测得底部距离为 `0`；用户主动向上滚动时不会被强制拉回。证据见 [`screenshots/qa-conversation-scroll-layout-final.png`](screenshots/qa-conversation-scroll-layout-final.png)。
 - `pnpm pack:mac` 通过，生成 `release/mac-arm64/Kivo.app`；当前目录包约 299 MB，`app.asar` 约 51.1 MB。
 - 打包应用使用隔离用户目录验证启动；首页空闲时不会创建 MCP 子进程，进入工具能力后才按需连接，关闭最后窗口后应用退出。
@@ -105,7 +124,7 @@ pnpm pack:win
 
 ## 配置模型
 
-打开“设置”，分别填写聊天模型和 Embedding 模型的 Base URL、模型名称与 API Key。两者可以使用同一个服务，但应用不会假设聊天服务一定支持 Embedding。
+Electron App 中打开“设置”，分别填写聊天模型和 Embedding 模型的 Base URL、模型名称与 API Key。两者可以使用同一个服务，但应用不会假设聊天服务一定支持 Embedding。
 
 - 未配置聊天 Key：对话和工具流程使用本地演示 Provider，应用仍可完整浏览。
 - 未配置 Embedding Key：知识库使用本地确定性向量，便于离线体验。

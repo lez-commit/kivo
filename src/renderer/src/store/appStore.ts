@@ -217,7 +217,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     const previous = get().sessions
     const remaining = previous.filter((session) => session.id !== id)
     const wasActive = get().activeSessionId === id
-    set({ sessions: remaining, activeSessionId: wasActive ? undefined : get().activeSessionId, view: wasActive ? 'chat' : get().view })
+    set((state) => {
+      const activeRequests = { ...state.activeRequests }
+      const chatActivities = { ...state.chatActivities }
+      delete activeRequests[id]
+      delete chatActivities[id]
+      return {
+        sessions: remaining,
+        activeSessionId: wasActive ? undefined : state.activeSessionId,
+        view: wasActive ? 'chat' : state.view,
+        activeRequests,
+        chatActivities,
+        toolCalls: state.toolCalls.filter((tool) => tool.sessionId !== id)
+      }
+    })
     try {
       await bridge.sessions.remove(id)
     } catch (error) {
@@ -521,7 +534,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       return {
         sessions: hasMessage
-          ? updateMessage(state.sessions, event.sessionId, event.messageId!, (message) => ({ ...message, status: 'error', content: event.error }))
+          ? updateMessage(state.sessions, event.sessionId, event.messageId!, (message) => ({
+              ...message,
+              status: 'error',
+              content: message.content.trim()
+                ? `${message.content}\n\n> 生成中断：${event.error}`
+                : event.error
+            }))
           : replaceSession(state.sessions, event.sessionId, (session) => ({ ...session, messages: [...session.messages, errorMessage] })),
         activeRequests: requests,
         chatActivities: activities

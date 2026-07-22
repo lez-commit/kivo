@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Composer } from '../src/renderer/src/components/Composer'
+import { bridge } from '../src/renderer/src/lib/bridge'
 import { useAppStore } from '../src/renderer/src/store/appStore'
 import { BUILTIN_SKILLS } from '../src/shared/skills'
 import type { ChatSession, KnowledgeBase } from '../src/shared/types'
@@ -38,6 +39,7 @@ const knowledgeBases: KnowledgeBase[] = [
 
 describe('Composer knowledge requirements', () => {
   beforeEach(() => {
+    bridge.isWeb = false
     useAppStore.setState(useAppStore.getInitialState(), true)
     useAppStore.setState({
       loading: false,
@@ -50,6 +52,7 @@ describe('Composer knowledge requirements', () => {
   })
 
   afterEach(() => {
+    bridge.isWeb = true
     cleanup()
     useAppStore.setState(useAppStore.getInitialState(), true)
   })
@@ -134,5 +137,19 @@ describe('Composer knowledge requirements', () => {
 
     expect(setRunMode).toHaveBeenCalledWith('tools')
     await waitFor(() => expect(document.activeElement).toBe(modeButton))
+  })
+
+  it('limits the Web composer to real chat modes and desktop-only import actions', () => {
+    bridge.isWeb = true
+    useAppStore.setState({ sessions: [{ ...session, mode: 'smart' }] })
+    render(<Composer value="你好" onChange={vi.fn()} onSend={vi.fn()} variant="workbench" />)
+
+    expect(screen.queryByRole('button', { name: '知识库：未选择' })).toBeNull()
+    expect((screen.getByRole('button', { name: '导入资料仅在桌面版可用' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: '智能选择' }))
+    expect(screen.getByRole('menuitemradio', { name: /仅对话/ })).toBeTruthy()
+    expect(screen.queryByRole('menuitemradio', { name: /资料问答/ })).toBeNull()
+    expect(screen.queryByRole('menuitemradio', { name: /工具模式/ })).toBeNull()
   })
 })

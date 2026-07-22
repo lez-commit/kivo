@@ -2,6 +2,7 @@ import { ArrowRight, FileText, MoreHorizontal, NotebookPen, Search, UsersRound }
 import type { LucideIcon } from 'lucide-react'
 import type { SkillDefinition } from '@shared/types'
 import clsx from '../lib/clsx'
+import { bridge } from '../lib/bridge'
 import { useAppStore } from '../store/appStore'
 import styles from './SkillLauncher.module.css'
 
@@ -28,11 +29,12 @@ export function SkillLauncher({ variant = 'cards', className }: SkillLauncherPro
   const skills = useAppStore((state) => state.skills)
   const selectSkill = useAppStore((state) => state.selectSkill)
   const navigate = useAppStore((state) => state.navigate)
+  const availableSkills = bridge.isWeb ? skills.filter((skill) => skill.id !== 'find-answer') : skills
 
   if (variant === 'pills') {
     return (
       <div className={clsx(styles.pills, className)} aria-label="快捷任务">
-        {skills.map((skill) => {
+        {availableSkills.map((skill) => {
           const Icon = skillIcons[skill.id]
           return (
             <button type="button" key={skill.id} onClick={() => void selectSkill(skill.id)}>
@@ -51,7 +53,7 @@ export function SkillLauncher({ variant = 'cards', className }: SkillLauncherPro
 
   return (
     <div className={clsx(styles.cards, className)} aria-label="快捷任务">
-      {skills.map((skill) => {
+      {availableSkills.map((skill) => {
         const Icon = skillIcons[skill.id]
         return (
           <button type="button" className={styles.card} key={skill.id} onClick={() => void selectSkill(skill.id)}>

@@ -34,3 +34,12 @@ export const BUILTIN_SKILLS: SkillDefinition[] = [
     outputSections: ['学习目标', '核心概念', '原理与例子', '知识卡片', '自测问题']
   }
 ]
+
+export function buildSkillSystemPrompt(skill: SkillDefinition): string {
+  return [
+    `快捷任务：${skill.name}（模板版本 ${skill.version}）`,
+    skill.promptTemplate,
+    `请严格使用以下结构输出：${skill.outputSections.join('、')}`,
+    '每个章节都必须使用对应名称的 Markdown 二级标题（##），不得省略或改名。'
+  ].join('\n')
+}

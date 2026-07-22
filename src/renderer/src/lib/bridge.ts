@@ -1,5 +1,6 @@
-import { BUILTIN_SKILLS } from '@shared/skills'
+import { BUILTIN_SKILLS, buildSkillSystemPrompt } from '@shared/skills'
 import { assertValidSkillOutput } from '@shared/skill-output'
+import { secretSaveSchema, settingsSaveSchema } from '@shared/schemas'
 import type {
   AppBootstrap,
   Artifact,
@@ -18,6 +19,7 @@ import type {
   ToolDefinition
 } from '@shared/types'
 import type { DeskMindAPI } from '../../../preload/api'
+import { streamWebChat, testWebChatConnection, type WebChatMessage } from './web-chat-provider'
 
 const MOCK_STORAGE_KEY = 'kivo:mock-data:v2'
 
@@ -31,11 +33,37 @@ const uid = (): string => {
 const now = Date.now()
 
 const defaultSettings: PublicSettings = {
-  chat: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', hasApiKey: false },
-  embedding: { baseUrl: 'https://api.openai.com/v1', model: 'text-embedding-3-small', hasApiKey: false },
+  chat: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hasApiKey: false },
+  embedding: { baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'text-embedding-v4', hasApiKey: false },
   temperature: 0.3,
   theme: 'light'
 }
+
+const webApiKeys: Record<'chat' | 'embedding', string> = { chat: '', embedding: '' }
+
+const withWebKeyState = (settings: PublicSettings): PublicSettings => ({
+  ...settings,
+  chat: { ...settings.chat, hasApiKey: Boolean(webApiKeys.chat) },
+  embedding: { ...settings.embedding, hasApiKey: Boolean(webApiKeys.embedding) }
+})
+
+const migrateLegacyWebDefaults = (settings: PublicSettings): PublicSettings => {
+  if (
+    settings.chat.baseUrl === 'https://api.openai.com/v1' &&
+    settings.chat.model === 'gpt-4o-mini' &&
+    !settings.chat.hasApiKey
+  ) {
+    return { ...settings, chat: { ...defaultSettings.chat } }
+  }
+  return settings
+}
+
+const recoverInterruptedSessions = (sessions: ChatSession[]): ChatSession[] => sessions.map((session) => ({
+  ...session,
+  messages: session.messages.map((message) => (
+    message.status === 'streaming' ? { ...message, status: 'stopped' as const } : message
+  ))
+}))
 
 const mockTools: ToolDefinition[] = [
   {
@@ -101,26 +129,37 @@ export const createDefaultBootstrap = (): AppBootstrap => ({
 export const loadMockBootstrap = (): AppBootstrap => {
   try {
     const value = localStorage.getItem(MOCK_STORAGE_KEY)
-    if (!value) return createDefaultBootstrap()
+    if (!value) {
+      const defaults = createDefaultBootstrap()
+      return { ...defaults, settings: withWebKeyState(defaults.settings) }
+    }
     const parsed = JSON.parse(value) as Partial<AppBootstrap>
     const defaults = createDefaultBootstrap()
     return {
-      settings: parsed.settings ?? defaults.settings,
-      sessions: parsed.sessions ?? defaults.sessions,
+      settings: withWebKeyState(migrateLegacyWebDefaults(parsed.settings ?? defaults.settings)),
+      sessions: recoverInterruptedSessions(parsed.sessions ?? defaults.sessions),
       knowledgeBases: parsed.knowledgeBases ?? defaults.knowledgeBases,
       artifacts: parsed.artifacts ?? defaults.artifacts,
       skills: parsed.skills?.length ? parsed.skills : defaults.skills,
       tools: parsed.tools ?? defaults.tools
     }
   } catch {
-    return createDefaultBootstrap()
+    const defaults = createDefaultBootstrap()
+    return { ...defaults, settings: withWebKeyState(defaults.settings) }
   }
 }
 
 export const saveMockBootstrap = (bootstrap: AppBootstrap): void => {
   if (!bridge.isMock) return
   try {
-    localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(bootstrap))
+    localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify({
+      ...bootstrap,
+      settings: {
+        ...bootstrap.settings,
+        chat: { ...bootstrap.settings.chat, hasApiKey: false },
+        embedding: { ...bootstrap.settings.embedding, hasApiKey: false }
+      }
+    }))
   } catch {
     // The app remains usable when storage is unavailable (for example, private browsing).
   }
@@ -140,6 +179,15 @@ const progressListeners = new Set<ProgressListener>()
 const requestTimers = new Map<string, number[]>()
 const activeMockRequests = new Map<string, ChatRequest>()
 const pendingTools = new Map<string, PendingMockTool>()
+interface ActiveWebRequest {
+  request: ChatRequest
+  controller: AbortController
+  messageId: string
+  timedOut: boolean
+  timeoutId?: number
+}
+const activeWebRequests = new Map<string, ActiveWebRequest>()
+const WEB_CHAT_IDLE_TIMEOUT_MS = 120_000
 const WEB_MOCK_PHASE_HOLD_MS = 600
 const WEB_MOCK_TOOL_HOLD_MS = 700
 const WEB_MOCK_GENERATING_HOLD_MS = 480
@@ -147,6 +195,54 @@ const WEB_MOCK_TOKEN_INTERVAL_MS = 34
 
 const emitChat = (event: ChatStreamEvent): void => chatListeners.forEach((listener) => listener(event))
 const emitProgress = (event: ImportProgressEvent): void => progressListeners.forEach((listener) => listener(event))
+
+const armWebRequestTimeout = (state: ActiveWebRequest): void => {
+  if (state.timeoutId !== undefined) window.clearTimeout(state.timeoutId)
+  state.timeoutId = window.setTimeout(() => {
+    if (activeWebRequests.get(state.request.requestId) !== state) return
+    state.timedOut = true
+    state.controller.abort()
+  }, WEB_CHAT_IDLE_TIMEOUT_MS)
+}
+
+const cancelWebSessionRequests = (sessionId: string): void => {
+  for (const [requestId, state] of activeWebRequests) {
+    if (state.request.sessionId !== sessionId) continue
+    activeWebRequests.delete(requestId)
+    if (state.timeoutId !== undefined) window.clearTimeout(state.timeoutId)
+    state.controller.abort()
+  }
+}
+
+const shouldUseWebChat = (request: ChatRequest): boolean => (
+  !request.knowledgeBaseId &&
+  request.mode !== 'knowledge' &&
+  request.mode !== 'tools' &&
+  request.skillId !== 'find-answer'
+)
+
+const webSystemPrompt = (request: ChatRequest): string => {
+  const skill = BUILTIN_SKILLS.find((item) => item.id === request.skillId)
+  const base = '你是 Kivo，面向普通用户的个人 AI 助手。请直接、准确地回答，必要时使用 Markdown；不要声称执行了未提供的工具或读取了未提供的资料。'
+  return skill ? `${base}\n\n${buildSkillSystemPrompt(skill)}` : base
+}
+
+const webConversationMessages = (request: ChatRequest): WebChatMessage[] => {
+  const session = loadMockBootstrap().sessions.find((item) => item.id === request.sessionId)
+  const history = (session?.messages ?? [])
+    .filter((message) => (
+      (message.role === 'user' || message.role === 'assistant') &&
+      message.status !== 'error' &&
+      message.content.trim()
+    ))
+    .slice(-30)
+    .map((message): WebChatMessage => ({ role: message.role as 'user' | 'assistant', content: message.content }))
+
+  if (history.at(-1)?.role !== 'user' || history.at(-1)?.content !== request.content) {
+    history.push({ role: 'user', content: request.content })
+  }
+  return [{ role: 'system', content: webSystemPrompt(request) }, ...history]
+}
 
 const schedule = (requestId: string, callback: () => void, delay: number): void => {
   const timer = window.setTimeout(callback, delay)
@@ -350,6 +446,81 @@ const startMockRequest = (request: ChatRequest): void => {
   }, preludeDelay + WEB_MOCK_TOOL_HOLD_MS)
 }
 
+const startWebChatRequest = (request: ChatRequest): void => {
+  const controller = new AbortController()
+  const messageId = uid()
+  const state: ActiveWebRequest = { request, controller, messageId, timedOut: false }
+  activeWebRequests.set(request.requestId, state)
+  emitMockActivity(request, 'thinking')
+  armWebRequestTimeout(state)
+
+  void (async () => {
+    const message: ChatMessage = {
+      id: messageId,
+      sessionId: request.sessionId,
+      role: 'assistant',
+      content: '',
+      createdAt: Date.now(),
+      status: 'streaming',
+      requestId: request.requestId,
+      skillId: request.skillId
+    }
+
+    try {
+      const settings = loadMockBootstrap().settings
+      const apiKey = webApiKeys.chat.trim()
+      if (!apiKey) throw new Error('请先在设置中填写聊天模型 API Key')
+
+      emitChat({ type: 'start', requestId: request.requestId, sessionId: request.sessionId, message })
+      const content = await streamWebChat({
+        config: settings.chat,
+        apiKey,
+        temperature: settings.temperature,
+        messages: webConversationMessages(request),
+        signal: controller.signal,
+        onOpen: () => {
+          if (activeWebRequests.get(request.requestId) !== state) return
+          armWebRequestTimeout(state)
+          emitMockActivity(request, 'generating')
+        },
+        onToken: (token) => {
+          if (activeWebRequests.get(request.requestId) !== state) return
+          armWebRequestTimeout(state)
+          emitChat({ type: 'token', requestId: request.requestId, sessionId: request.sessionId, messageId, token })
+        }
+      })
+
+      if (activeWebRequests.get(request.requestId) !== state) return
+      if (request.skillId) assertValidSkillOutput(request.skillId, content)
+      emitChat({
+        type: 'complete',
+        requestId: request.requestId,
+        sessionId: request.sessionId,
+        message: { ...message, content, status: 'complete' }
+      })
+    } catch (error) {
+      if (activeWebRequests.get(request.requestId) !== state) return
+      emitChat({
+        type: 'error',
+        requestId: request.requestId,
+        sessionId: request.sessionId,
+        messageId,
+        error: state.timedOut
+          ? '模型响应超时，请稍后重试'
+          : error instanceof Error ? error.message : '模型请求失败'
+      })
+    } finally {
+      if (state.timeoutId !== undefined) window.clearTimeout(state.timeoutId)
+      if (activeWebRequests.get(request.requestId) === state) activeWebRequests.delete(request.requestId)
+    }
+  })()
+}
+
+const startBrowserRequest = (request: ChatRequest): void => {
+  if (shouldUseWebChat(request)) startWebChatRequest(request)
+  else startMockRequest(request)
+}
+
 const mockApi: DeskMindAPI = {
   app: {
     bootstrap: async () => loadMockBootstrap(),
@@ -389,14 +560,24 @@ const mockApi: DeskMindAPI = {
         updatedAt: Date.now()
       }
     },
-    remove: async () => undefined
+    remove: async (id) => {
+      cancelWebSessionRequests(id)
+    }
   },
   chat: {
     send: async (request) => {
-      startMockRequest(request)
+      startBrowserRequest(request)
       return { requestId: request.requestId }
     },
     stop: async (requestId, sessionId) => {
+      const webRequest = activeWebRequests.get(requestId)
+      if (webRequest?.request.sessionId === sessionId) {
+        activeWebRequests.delete(requestId)
+        if (webRequest.timeoutId !== undefined) window.clearTimeout(webRequest.timeoutId)
+        webRequest.controller.abort()
+        emitChat({ type: 'stopped', requestId, sessionId, messageId: webRequest.messageId })
+        return
+      }
       const request = activeMockRequests.get(requestId)
       if (!request || request.sessionId !== sessionId) return
       clearRequestTimers(requestId)
@@ -415,7 +596,7 @@ const mockApi: DeskMindAPI = {
         knowledgeBaseId: session?.knowledgeBaseId,
         skillId: userMessage?.skillId as ChatRequest['skillId']
       }
-      startMockRequest(request)
+      startBrowserRequest(request)
       return { requestId }
     },
     onEvent: (callback) => {
@@ -424,24 +605,54 @@ const mockApi: DeskMindAPI = {
     }
   },
   settings: {
-    get: async () => loadMockBootstrap().settings,
-    save: async (settings) => ({
-      ...settings,
-      chat: { ...settings.chat, hasApiKey: loadMockBootstrap().settings.chat.hasApiKey },
-      embedding: { ...settings.embedding, hasApiKey: loadMockBootstrap().settings.embedding.hasApiKey }
-    }),
-    saveApiKey: async (provider, apiKey) => {
-      const settings = loadMockBootstrap().settings
-      return {
-        ...settings,
-        [provider]: { ...settings[provider], hasApiKey: Boolean(apiKey.trim()) }
-      }
+    get: async () => withWebKeyState(loadMockBootstrap().settings),
+    save: async (settings) => {
+      const parsed = settingsSaveSchema.parse(settings)
+      const next = withWebKeyState({
+        ...parsed,
+        chat: { ...parsed.chat, hasApiKey: false },
+        embedding: { ...parsed.embedding, hasApiKey: false }
+      })
+      saveMockBootstrap({ ...loadMockBootstrap(), settings: next })
+      return next
     },
-    testConnection: async (provider): Promise<TestConnectionResult> => ({
-      ok: true,
-      latencyMs: provider === 'chat' ? 186 : 241,
-      message: '连接成功（浏览器演示模式）'
-    })
+    saveApiKey: async (provider, apiKey) => {
+      const parsed = secretSaveSchema.parse({ provider, apiKey })
+      webApiKeys[parsed.provider] = parsed.apiKey.trim()
+      return withWebKeyState(loadMockBootstrap().settings)
+    },
+    testConnection: async (provider): Promise<TestConnectionResult> => {
+      if (provider === 'embedding') {
+        return { ok: false, latencyMs: 0, message: 'Web 版暂不支持 Embedding，请使用 Kivo App' }
+      }
+      const startedAt = performance.now()
+      const controller = new AbortController()
+      let timedOut = false
+      const timeout = window.setTimeout(() => {
+        timedOut = true
+        controller.abort()
+      }, 15_000)
+      try {
+        const settings = loadMockBootstrap().settings
+        const apiKey = webApiKeys.chat.trim()
+        if (!apiKey) throw new Error('请先填写聊天模型 API Key 并保存')
+        const result = await testWebChatConnection({
+          config: settings.chat,
+          apiKey,
+          temperature: settings.temperature,
+          signal: controller.signal
+        })
+        return { ok: true, latencyMs: result.latencyMs, message: '连接成功' }
+      } catch (error) {
+        return {
+          ok: false,
+          latencyMs: Math.round(performance.now() - startedAt),
+          message: timedOut ? '连接测试超时，请稍后重试' : error instanceof Error ? error.message : '连接失败'
+        }
+      } finally {
+        window.clearTimeout(timeout)
+      }
+    }
   },
   knowledge: {
     create: async (name) => ({
@@ -596,9 +807,10 @@ const mockApi: DeskMindAPI = {
 
 const nativeApi = typeof window !== 'undefined' ? window.deskMind : undefined
 
-export const bridge: DeskMindAPI & { isMock: boolean } = {
+export const bridge: DeskMindAPI & { isMock: boolean; isWeb: boolean } = {
   ...(nativeApi ?? mockApi),
-  isMock: !nativeApi
+  isMock: !nativeApi,
+  isWeb: !nativeApi
 }
 
 export { uid }

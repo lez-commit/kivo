@@ -371,7 +371,7 @@ export function ConversationPage(): React.JSX.Element | null {
 
       <div className={styles.composerDock}>
         <Composer value={draft} onChange={setDraft} onSend={send} variant="compact" autoFocus />
-        <p><WebPreviewBadge /><span>资料索引保存在本机 · 工具执行前需要确认</span></p>
+        <p><WebPreviewBadge /><span>{bridge.isWeb ? 'API Key 仅当前页面保留 · 请求直达模型服务' : '资料索引保存在本机 · 工具执行前需要确认'}</span></p>
       </div>
     </main>
   )

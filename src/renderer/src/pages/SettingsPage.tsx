@@ -15,7 +15,8 @@ interface ProviderEditorProps {
   showKey: boolean
   result?: TestConnectionResult
   testing: boolean
-  previewMode: boolean
+  webMode: boolean
+  disabled?: boolean
   onConfig: (config: ProviderConfig) => void
   onApiKey: (value: string) => void
   onToggleKey: () => void
@@ -23,13 +24,17 @@ interface ProviderEditorProps {
 }
 
 function ProviderEditor(props: ProviderEditorProps): React.JSX.Element {
+  const keyStatus = props.config.hasApiKey
+    ? props.webMode ? '当前页面已配置' : '已安全保存'
+    : undefined
+
   return (
     <section className={styles.provider}>
       <div className={styles.providerTitle}>
         <div><h2>{props.title}</h2><p>{props.description}</p></div>
-        <button type="button" className={common.secondaryButton} disabled={props.testing || props.previewMode} onClick={props.onTest}>
+        <button type="button" className={common.secondaryButton} disabled={props.testing || props.disabled} onClick={props.onTest}>
           {props.testing ? <LoaderCircle className={styles.spin} aria-hidden="true" /> : null}
-          {props.testing ? '测试中' : props.previewMode ? '请在 App 内测试' : '测试连接'}
+          {props.testing ? '测试中' : props.disabled ? '请在 App 内测试' : '测试连接'}
         </button>
       </div>
       {props.result && (
@@ -41,28 +46,33 @@ function ProviderEditor(props: ProviderEditorProps): React.JSX.Element {
       <div className={styles.providerFields}>
         <label className={common.field}>
           <span>Base URL</span>
-          <input className={common.input} type="url" value={props.config.baseUrl} onChange={(event) => props.onConfig({ ...props.config, baseUrl: event.target.value })} placeholder="https://api.example.com/v1" />
+          <input className={common.input} type="url" value={props.config.baseUrl} onChange={(event) => props.onConfig({ ...props.config, baseUrl: event.target.value })} placeholder="https://api.example.com/v1" disabled={props.disabled} />
+          {props.webMode && !props.disabled ? <small>Web 版仅允许 DeepSeek 与 DashScope 兼容接口</small> : null}
         </label>
         <label className={common.field}>
           <span>模型名称</span>
-          <input className={common.input} value={props.config.model} onChange={(event) => props.onConfig({ ...props.config, model: event.target.value })} placeholder="model-name" />
+          <input className={common.input} value={props.config.model} onChange={(event) => props.onConfig({ ...props.config, model: event.target.value })} placeholder="model-name" disabled={props.disabled} />
         </label>
         <label className={common.field}>
-          <span>API Key {!props.previewMode && props.config.hasApiKey && <small>已安全保存</small>}</span>
+          <span>API Key {keyStatus && <small>{keyStatus}</small>}</span>
           <span className={styles.secretInput}>
             <input
               type={props.showKey ? 'text' : 'password'}
               value={props.apiKey}
               onChange={(event) => props.onApiKey(event.target.value)}
-              placeholder={props.previewMode ? '请在 Kivo App 中配置' : props.config.hasApiKey ? '留空则不更改' : '输入 API Key'}
+              placeholder={props.disabled ? '请在 Kivo App 中配置' : props.config.hasApiKey ? '留空则不更改' : '输入 API Key'}
               autoComplete="new-password"
-              disabled={props.previewMode}
+              disabled={props.disabled}
             />
-            <button type="button" disabled={props.previewMode} aria-label={props.showKey ? '隐藏 API Key' : '显示 API Key'} title={props.showKey ? '隐藏 API Key' : '显示 API Key'} onClick={props.onToggleKey}>
+            <button type="button" disabled={props.disabled} aria-label={props.showKey ? '隐藏 API Key' : '显示 API Key'} title={props.showKey ? '隐藏 API Key' : '显示 API Key'} onClick={props.onToggleKey}>
               {props.showKey ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
             </button>
           </span>
-          <small>{props.previewMode ? '网页预览不会读取、保存或测试真实密钥' : '密钥仅发送到主进程并使用系统安全存储加密'}</small>
+          <small>{props.disabled
+            ? 'Embedding 与资料索引暂时仅在 Kivo App 中可用'
+            : props.webMode
+              ? '密钥只保留在当前页面内存，刷新或关闭页面后清除'
+              : '密钥仅发送到主进程并使用系统安全存储加密'}</small>
         </label>
       </div>
     </section>
@@ -70,7 +80,7 @@ function ProviderEditor(props: ProviderEditorProps): React.JSX.Element {
 }
 
 export function SettingsPage(): React.JSX.Element {
-  const previewMode = bridge.isMock
+  const webMode = bridge.isWeb
   const settings = useAppStore((state) => state.settings)
   const saveSettings = useAppStore((state) => state.saveSettings)
   const testConnection = useAppStore((state) => state.testConnection)
@@ -128,12 +138,12 @@ export function SettingsPage(): React.JSX.Element {
         actions={<button type="button" className={common.primaryButton} onClick={() => void save()}>{saved ? <CheckCircle2 aria-hidden="true" /> : <Save aria-hidden="true" />}{saved ? '已保存' : '保存设置'}</button>}
       />
       <div className={common.content}>
-        {previewMode && (
+        {webMode && (
           <aside className={styles.previewNotice} role="note">
             <MonitorSmartphone aria-hidden="true" />
             <div>
-              <strong>当前是网页演示环境</strong>
-              <p>这里仅用于检查界面和交互，不会连接真实模型。API Key 请只在 Kivo App 的设置页中填写。</p>
+              <strong>Web 版已支持真实聊天</strong>
+              <p>聊天请求从浏览器直达你选择的模型服务，Key 不会上传到 Kivo。知识库、Embedding 和本地工具仍需使用 Kivo App。</p>
             </div>
           </aside>
         )}
@@ -146,7 +156,7 @@ export function SettingsPage(): React.JSX.Element {
             showKey={showChatKey}
             result={results.chat}
             testing={testing === 'chat'}
-            previewMode={previewMode}
+            webMode={webMode}
             onConfig={(chat) => setForm((current) => ({ ...current, chat }))}
             onApiKey={(value) => { setChatKey(value); setChatKeyTouched(true) }}
             onToggleKey={() => setShowChatKey((value) => !value)}
@@ -160,7 +170,8 @@ export function SettingsPage(): React.JSX.Element {
             showKey={showEmbeddingKey}
             result={results.embedding}
             testing={testing === 'embedding'}
-            previewMode={previewMode}
+            webMode={webMode}
+            disabled={webMode}
             onConfig={(embedding) => setForm((current) => ({ ...current, embedding }))}
             onApiKey={(value) => { setEmbeddingKey(value); setEmbeddingKeyTouched(true) }}
             onToggleKey={() => setShowEmbeddingKey((value) => !value)}
@@ -186,7 +197,7 @@ export function SettingsPage(): React.JSX.Element {
                 <span>工具读取授权目录</span>
                 <div className={styles.pathField}>
                   <input className={common.input} value={form.authorizedRoot ?? ''} readOnly placeholder="尚未选择" />
-                  <button type="button" className={common.secondaryButton} onClick={() => void chooseDirectory()}><FolderOpen aria-hidden="true" />选择目录</button>
+                  <button type="button" className={common.secondaryButton} disabled={webMode} onClick={() => void chooseDirectory()}><FolderOpen aria-hidden="true" />{webMode ? '仅桌面版支持' : '选择目录'}</button>
                 </div>
               </div>
             </div>

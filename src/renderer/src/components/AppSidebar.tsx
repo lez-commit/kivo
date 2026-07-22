@@ -22,6 +22,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { AppView } from '@shared/types'
 import clsx from '../lib/clsx'
+import { bridge } from '../lib/bridge'
 import { useAppStore } from '../store/appStore'
 import { BrandLogo } from './BrandLogo'
 import { IconButton } from './IconButton'
@@ -285,7 +286,7 @@ export function AppSidebar(): React.JSX.Element {
         </button>
 
         <nav className={styles.navigation} aria-label="功能导航">
-          {navItems.map((item) => {
+          {navItems.filter((item) => !bridge.isWeb || (item.view !== 'knowledge' && item.view !== 'tools')).map((item) => {
             const Icon = item.icon
             return (
               <button

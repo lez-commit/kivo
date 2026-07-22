@@ -3,11 +3,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StartPage } from '../src/renderer/src/pages/StartPage'
+import { bridge } from '../src/renderer/src/lib/bridge'
 import { useAppStore } from '../src/renderer/src/store/appStore'
 import { BUILTIN_SKILLS } from '../src/shared/skills'
 
 describe('StartPage', () => {
   beforeEach(() => {
+    bridge.isWeb = false
     useAppStore.setState({
       loading: false,
       view: 'home',
@@ -19,6 +21,7 @@ describe('StartPage', () => {
   })
 
   afterEach(() => {
+    bridge.isWeb = true
     cleanup()
     useAppStore.setState(useAppStore.getInitialState(), true)
   })
@@ -38,7 +41,7 @@ describe('StartPage', () => {
     expect(input.value).toBe('保留这段草稿')
     expect(screen.getByRole('button', { name: '知识库：未选择' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: /你好，准备好探索你的\s*知识\s*了吗？/ })).toBeTruthy()
-    expect(screen.getByLabelText('当前为网页演示环境').textContent).toBe('网页演示')
+    expect(screen.queryByLabelText('当前为 Kivo Web 版')).toBeNull()
   })
 
   it('keeps the full shortcut-task details reachable from the top launcher', () => {
@@ -52,5 +55,15 @@ describe('StartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '更多' }))
 
     expect(navigate).toHaveBeenCalledWith('skills')
+  })
+
+  it('marks the Web Beta and removes the knowledge-only shortcut', () => {
+    bridge.isWeb = true
+    useAppStore.setState({ skills: BUILTIN_SKILLS })
+    render(<StartPage state="workbench" />)
+
+    expect(screen.getByLabelText('当前为 Kivo Web 版').textContent).toBe('Web Beta')
+    expect(screen.queryByRole('button', { name: '从资料中查找答案' })).toBeNull()
+    expect(screen.getByRole('button', { name: '整理会议纪要' })).toBeTruthy()
   })
 })

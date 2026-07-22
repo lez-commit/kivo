@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SettingsPage } from '../src/renderer/src/pages/SettingsPage'
 import { useAppStore } from '../src/renderer/src/store/appStore'
 
-describe('SettingsPage web preview safety', () => {
+describe('SettingsPage web BYOK safety', () => {
   beforeEach(() => {
     useAppStore.setState({
       loading: false,
       settings: {
-        chat: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hasApiKey: true },
+        chat: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hasApiKey: false },
         embedding: { baseUrl: '', model: '', hasApiKey: false },
         temperature: 0.4,
         theme: 'light'
@@ -23,18 +23,20 @@ describe('SettingsPage web preview safety', () => {
     useAppStore.setState(useAppStore.getInitialState(), true)
   })
 
-  it('keeps real credentials out of the browser-only preview', () => {
+  it('enables chat credentials without pretending browser storage is safeStorage', () => {
     render(<SettingsPage />)
 
-    expect(screen.getByText('当前是网页演示环境')).toBeTruthy()
+    expect(screen.getByText('Web 版已支持真实聊天')).toBeTruthy()
     expect(screen.queryByText('已安全保存')).toBeNull()
+    expect(screen.getByText('密钥只保留在当前页面内存，刷新或关闭页面后清除')).toBeTruthy()
 
-    const secretInputs = screen.getAllByPlaceholderText('请在 Kivo App 中配置')
-    expect(secretInputs).toHaveLength(2)
-    secretInputs.forEach((input) => expect((input as HTMLInputElement).disabled).toBe(true))
+    const chatKey = screen.getByPlaceholderText('输入 API Key') as HTMLInputElement
+    expect(chatKey.disabled).toBe(false)
 
-    const testButtons = screen.getAllByRole('button', { name: '请在 App 内测试' })
-    expect(testButtons).toHaveLength(2)
-    testButtons.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(true))
+    const embeddingKey = screen.getByPlaceholderText('请在 Kivo App 中配置') as HTMLInputElement
+    expect(embeddingKey.disabled).toBe(true)
+
+    expect((screen.getByRole('button', { name: '测试连接' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: '请在 App 内测试' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
